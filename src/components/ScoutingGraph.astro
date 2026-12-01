@@ -306,8 +306,8 @@ import graphData from "../../data/scouting_graph_data.json";
           "font-size": "11px",
           "text-valign": "top",
           "text-margin-y": -6,
-          width: 24,
-          height: 24,
+          width: 32,
+          height: 32,
           "border-width": 2,
           "border-color": "#0f172a",
         },
@@ -352,9 +352,11 @@ import graphData from "../../data/scouting_graph_data.json";
   let activePrimaryData: any = null;
 
   cy.on("tap", "node", (evt) => {
+    try {
     const node = evt.target;
     const d = node.data();
     activePrimaryData = d;
+    console.log("tap node", d.name);
 
     cy.elements().removeClass("highlighted dimmed");
     cy.elements().not(node.closedNeighborhood()).addClass("dimmed");
@@ -440,6 +442,9 @@ import graphData from "../../data/scouting_graph_data.json";
         renderRadarChart(activePrimaryData, chosen);
       });
     });
+    } catch (err) {
+      console.error("tap node error", err);
+    }
   });
 
   cy.on("tap", (evt) => {
