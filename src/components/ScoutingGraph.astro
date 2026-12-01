@@ -1,22 +1,27 @@
 ---
-import '../styles/global.css';
-import graphData from '../../data/scouting_graph_data.json';
+import graphData from "../../data/scouting_graph_data.json";
 ---
 
 <section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
   <!-- Cabecera y Controles -->
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-800">
     <div>
-      <span class="text-xs font-semibold uppercase tracking-wider text-blue-400">TFM · Graph-Based Scouting</span>
-      <h2 class="text-2xl font-bold text-white mt-1">Red de Similitud Táctica (Grafo k-NN)</h2>
-      <p class="text-sm text-slate-400">Haz clic en un jugador para inspeccionar su perfil y conexiones funcionales.</p>
+      <span class="text-xs font-semibold uppercase tracking-wider text-[#95BFE5]">
+        TFM · Graph-Based Scouting
+      </span>
+      <h2 class="text-2xl font-bold text-white mt-1">
+        Red de Similitud Táctica & Perfil Radar
+      </h2>
+      <p class="text-sm text-slate-400">
+        Selecciona un jugador en el grafo y compara su firma estadística frente
+        a sus vecinos más afines.
+      </p>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
-      <!-- Filtro de Posición -->
       <select
         id="pos-filter"
-        class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-blue-500"
+        class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]"
       >
         <option value="ALL">Todas las posiciones</option>
         <option value="Right Back">Right Back</option>
@@ -25,103 +30,249 @@ import graphData from '../../data/scouting_graph_data.json';
         <option value="Left Wing Back">Left Wing Back</option>
       </select>
 
-      <!-- Umbral de Similitud -->
       <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5">
-        <label for="sim-slider" class="text-xs text-slate-400">Similitud min:</label>
-        <input id="sim-slider" type="range" min="0.40" max="0.95" step="0.05" value="0.45" class="w-24 accent-blue-500" />
-        <span id="sim-value" class="text-xs font-mono text-blue-400 w-9">45%</span>
+        <label for="sim-slider" class="text-xs text-slate-400">
+          Similitud min:
+        </label>
+        <input
+          id="sim-slider"
+          type="range"
+          min="0.40"
+          max="0.95"
+          step="0.05"
+          value="0.45"
+          class="w-24 accent-[#95BFE5]"
+        />
+        <span id="sim-value" class="text-xs font-mono text-[#95BFE5] w-9">
+          45%
+        </span>
       </div>
 
-      <!-- Botón Reset Vista -->
       <button
         id="reset-btn"
-        class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer"
+        class="bg-[#670E36] hover:bg-[#7a1a42] text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]"
       >
         Centrar Grafo
       </button>
     </div>
   </div>
 
-  <!-- Contenedor Principal: Lienzo Grafo + Ficha de Scouting -->
-  <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mt-6">
+  <!-- Contenedor Principal: Lienzo Grafo (7 cols) + Ficha & Radar (5 cols) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
     <!-- Grafo Cytoscape -->
-    <div class="lg:col-span-3 relative bg-slate-900/70 rounded-xl border border-slate-800 overflow-hidden h-[560px]">
+    <div class="lg:col-span-7 relative bg-slate-900/70 rounded-xl border border-slate-800 overflow-hidden h-[640px]">
       <div id="cy" class="w-full h-full"></div>
 
-      <!-- Leyenda flotante -->
       <div class="absolute bottom-3 left-3 flex flex-wrap gap-3 bg-slate-950/85 backdrop-blur px-3 py-2 rounded-lg border border-slate-800 text-xs">
-        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-blue-500"></i> Right Back</span>
-        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-purple-500"></i> Left Back</span>
-        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-cyan-500"></i> Right Wing Back</span>
-        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-pink-500"></i> Left Wing Back</span>
+        <span class="flex items-center gap-1.5">
+          <i class="w-2.5 h-2.5 rounded-full bg-[#670E36]"></i> Right Back
+        </span>
+        <span class="flex items-center gap-1.5">
+          <i class="w-2.5 h-2.5 rounded-full bg-[#95BFE5]"></i> Left Back
+        </span>
+        <span class="flex items-center gap-1.5">
+          <i class="w-2.5 h-2.5 rounded-full bg-[#F77F00]"></i> Right Wing Back
+        </span>
+        <span class="flex items-center gap-1.5">
+          <i class="w-2.5 h-2.5 rounded-full bg-[#C8102E]"></i> Left Wing Back
+        </span>
       </div>
     </div>
 
-    <!-- Panel Lateral de Detalles del Jugador -->
-    <aside class="bg-slate-900/90 rounded-xl border border-slate-800 p-5 flex flex-col justify-between">
-      <div id="player-card">
-        <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Ficha Técnica</div>
-        <h3 id="p-name" class="text-xl font-bold text-white mt-1">Selecciona un nodo</h3>
-        <p id="p-meta" class="text-sm text-blue-400 mt-0.5">—</p>
-
-        <div class="mt-6 space-y-3 text-sm">
-          <div class="flex justify-between py-2 border-b border-slate-800">
-            <span class="text-slate-400">Minutos jugados</span>
-            <span id="p-mins" class="font-mono font-semibold text-slate-200">-</span>
+    <!-- Panel Lateral: Radar Comparativo + Vecinos -->
+    <aside class="lg:col-span-5 bg-slate-900/90 rounded-xl border border-slate-800 p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold">
+              Comparativa de Scouting
+            </span>
+            <h3 id="p-name" class="text-xl font-bold text-amber-400 mt-0.5">
+              Selecciona un jugador
+            </h3>
+            <p id="p-meta" class="text-xs text-slate-400 mt-0.5">
+              Haz clic sobre un nodo del grafo
+            </p>
           </div>
-          <div class="flex justify-between py-2 border-b border-slate-800">
-            <span class="text-slate-400">Pases Progresivos / 90</span>
-            <span id="p-prog" class="font-mono font-semibold text-emerald-400">-</span>
-          </div>
-          <div class="flex justify-between py-2 border-b border-slate-800">
-            <span class="text-slate-400">Acciones Defensivas / 90</span>
-            <span id="p-def" class="font-mono font-semibold text-purple-400">-</span>
-          </div>
+          <span
+            id="p-mins-badge"
+            class="hidden text-xs font-mono bg-slate-800 text-slate-300 px-2.5 py-1 rounded-md border border-slate-700"
+          >
+            0'
+          </span>
         </div>
 
-        <div class="mt-6">
-          <h4 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">Vecinos más similares</h4>
-          <ul id="p-neighbors" class="space-y-2 text-xs text-slate-300">
-            <li class="text-slate-500 italic">Haz clic en un jugador del grafo para listar sus recomendaciones.</li>
+        <!-- Leyenda Radar -->
+        <div
+          id="radar-legend"
+          class="hidden flex items-center justify-between text-xs mt-4 bg-slate-950/80 px-3 py-2 rounded-lg border border-slate-800"
+        >
+          <span class="flex items-center gap-1.5 text-[#F77F00] font-medium">
+            <i class="w-2.5 h-2.5 rounded-sm bg-[#F77F00]/80"></i>
+            <span id="legend-p1">Objetivo</span>
+          </span>
+          <span class="flex items-center gap-1.5 text-[#95BFE5] font-medium">
+            <i class="w-2.5 h-2.5 rounded-sm bg-[#95BFE5]/80"></i>
+            <span id="legend-p2">Candidato #1</span>
+          </span>
+        </div>
+
+        <!-- Contenedor SVG Radar -->
+        <div class="mt-3 flex justify-center items-center bg-slate-950/50 rounded-xl border border-slate-800/80 p-2">
+          <svg
+            id="radar-svg"
+            viewBox="0 0 320 270"
+            class="w-full max-w-[320px] h-auto overflow-visible"
+          >
+            <text
+              x="160"
+              y="135"
+              text-anchor="middle"
+              fill="#64748b"
+              font-size="12"
+            >
+              Esperando selección de nodo...
+            </text>
+          </svg>
+        </div>
+
+        <!-- Lista de Vecinos Interactiva -->
+        <div class="mt-4">
+          <h4 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">
+            Recomendaciones k-NN (clic para comparar en radar)
+          </h4>
+          <ul
+            id="p-neighbors"
+            class="space-y-1.5 text-xs text-slate-300 max-h-[155px] overflow-y-auto pr-1"
+          >
+            <li class="text-slate-500 italic">Sin jugador seleccionado.</li>
           </ul>
         </div>
       </div>
 
-      <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] text-slate-500">
-        Datos procesados con StatsBomb Open Data · Similitud Coseno + Topología k-NN.
+      <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] text-slate-500 flex justify-between">
+        <span>StatsBomb Open Data</span>
+        <span>Normalizado por 90 min</span>
       </div>
     </aside>
   </div>
 </section>
 
-<!-- Inyectar datos JSON de forma segura al cliente -->
-<script id="scouting-json" type="application/json" set:html={JSON.stringify(graphData)}></script>
+<script
+  id="scouting-json"
+  type="application/json"
+  set:html={JSON.stringify(graphData)}
+></script>
 
 <script>
-  import cytoscape from 'cytoscape';
+  import cytoscape from "cytoscape";
 
-  const rawData = JSON.parse(document.getElementById('scouting-json')!.textContent!);
+  const rawData = JSON.parse(
+    document.getElementById("scouting-json")!.textContent!,
+  );
+  const bounds = rawData.bounds;
 
   const posColors: Record<string, string> = {
-    'Right Back': '#3b82f6',
-    'Left Back': '#8b5cf6',
-    'Right Wing Back': '#06b6d4',
-    'Left Wing Back': '#ec4899',
+    "Right Back": "#670E36",
+    "Left Back": "#95BFE5",
+    "Right Wing Back": "#F77F00",
+    "Left Wing Back": "#C8102E",
   };
 
-  // Transformar nodos y enlaces al formato de Cytoscape
+  const radarAxes = [
+    { key: "pass_acc", label: "Prec. Pase %" },
+    { key: "passes_p90", label: "Pases/90" },
+    { key: "prog_passes_p90", label: "Pases Prog/90" },
+    { key: "crosses_p90", label: "Centros/90" },
+    { key: "key_passes_p90", label: "Pases Clave/90" },
+    { key: "def_actions_p90", label: "Acc. Def/90" },
+  ];
+
+  // Función generadora del Radar Comparativo en SVG puro
+  function renderRadarChart(p1: any, p2: any | null) {
+    const svg = document.getElementById("radar-svg")!;
+    const cx = 160;
+    const cy = 135;
+    const maxRadius = 86;
+    const levels = 4;
+    const totalAxes = radarAxes.length;
+
+    const getCoords = (angleIndex: number, ratio: number) => {
+      const angle = (Math.PI * 2 * angleIndex) / totalAxes - Math.PI / 2;
+      return {
+        x: cx + maxRadius * ratio * Math.cos(angle),
+        y: cy + maxRadius * ratio * Math.sin(angle),
+      };
+    };
+
+    const normalize = (val: number, key: string) => {
+      const min = bounds[key]?.min ?? 0;
+      const max = bounds[key]?.max ?? 1;
+      if (max === min) return 0.5;
+      return Math.max(0.08, Math.min(1, (val - min) / (max - min)));
+    };
+
+    let svgHtml = "";
+
+    // 1. Anillos concéntricos de fondo
+    for (let l = 1; l <= levels; l++) {
+      const r = l / levels;
+      const points = radarAxes
+        .map((_, i) => {
+          const pt = getCoords(i, r);
+          return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+        })
+        .join(" ");
+      svgHtml += `<polygon points="${points}" fill="none" stroke="#1e293b" stroke-width="1" />`;
+    }
+
+    // 2. Ejes radiales y etiquetas
+    radarAxes.forEach((axis, i) => {
+      const endPt = getCoords(i, 1);
+      const labelPt = getCoords(i, 1.24);
+      svgHtml += `<line x1="${cx}" y1="${cy}" x2="${endPt.x.toFixed(1)}" y2="${endPt.y.toFixed(1)}" stroke="#1e293b" stroke-width="1" />`;
+
+      let anchor = "middle";
+      if (labelPt.x < cx - 15) anchor = "end";
+      if (labelPt.x > cx + 15) anchor = "start";
+
+      svgHtml += `
+        <text x="${labelPt.x.toFixed(1)}" y="${labelPt.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9.5" font-weight="500">
+          ${axis.label}
+        </text>
+      `;
+    });
+
+    // 3. Polígono Jugador 2 (Candidato comparado - Cian)
+    if (p2) {
+      const p2Points = radarAxes
+        .map((axis, i) => {
+          const pt = getCoords(i, normalize(p2[axis.key], axis.key));
+          return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+        })
+        .join(" ");
+      svgHtml += `<polygon points="${p2Points}" fill="rgba(149, 191, 229, 0.25)" stroke="#95BFE5" stroke-width="2" />`;
+    }
+
+    // 4. Polígono Jugador 1 (Objetivo - Ámbar)
+    const p1Points = radarAxes
+      .map((axis, i) => {
+        const pt = getCoords(i, normalize(p1[axis.key], axis.key));
+        return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+      })
+      .join(" ");
+    svgHtml += `<polygon points="${p1Points}" fill="rgba(247, 127, 0, 0.28)" stroke="#F77F00" stroke-width="2.2" />`;
+
+    svg.innerHTML = svgHtml;
+  }
+
   const elements = [
     ...rawData.nodes.map((n: any) => ({
       data: {
+        ...n,
         id: String(n.id),
-        label: n.name.split(' ').slice(-1)[0],
-        fullName: n.name,
-        team: n.team,
-        position: n.position,
-        minutes: n.minutes,
-        prog: n.prog_passes_p90,
-        def: n.def_actions_p90,
-        color: posColors[n.position] || '#64748b',
+        label: n.name.split(" ").slice(-1)[0],
+        color: posColors[n.position] || "#64748b",
       },
       position: { x: n.x * 450, y: n.y * 450 },
     })),
@@ -136,107 +287,161 @@ import graphData from '../../data/scouting_graph_data.json';
   ];
 
   const cy = cytoscape({
-    container: document.getElementById('cy'),
+    container: document.getElementById("cy"),
     elements,
-    layout: { name: 'preset' },
+    layout: { name: "preset" },
     style: [
       {
-        selector: 'node',
+        selector: "node",
         style: {
-          'background-color': 'data(color)',
-          label: 'data(label)',
-          color: '#e2e8f0',
-          'font-size': '11px',
-          'text-valign': 'top',
-          'text-margin-y': -6,
+          "background-color": "data(color)",
+          label: "data(label)",
+          color: "#e2e8f0",
+          "font-size": "11px",
+          "text-valign": "top",
+          "text-margin-y": -6,
           width: 24,
           height: 24,
-          'border-width': 2,
-          'border-color': '#0f172a',
+          "border-width": 2,
+          "border-color": "#0f172a",
         },
       },
       {
-        selector: 'node:selected',
+        selector: "node:selected",
         style: {
-          'background-color': '#f59e0b',
+          "background-color": "#f59e0b",
           width: 34,
           height: 34,
-          'border-width': 3,
-          'border-color': '#fef3c7',
+          "border-width": 3,
+          "border-color": "#fef3c7",
         },
       },
       {
-        selector: 'edge',
+        selector: "edge",
         style: {
-          width: 'mapData(weight, 0.4, 1.0, 1, 5)',
-          'line-color': '#475569',
+          width: "mapData(weight, 0.4, 1.0, 1, 5)",
+          "line-color": "#475569",
           opacity: 0.55,
-          'curve-style': 'bezier',
+          "curve-style": "bezier",
         },
       },
       {
-        selector: 'edge.highlighted',
+        selector: "edge.highlighted",
         style: {
-          'line-color': '#f59e0b',
+          "line-color": "#f59e0b",
           opacity: 1,
           width: 3.5,
         },
       },
       {
-        selector: '.dimmed',
-        style: {
-          opacity: 0.12,
-        },
+        selector: ".dimmed",
+        style: { opacity: 0.12 },
       },
     ],
   });
 
-  // Interacción al hacer clic en un nodo
-  cy.on('tap', 'node', (evt) => {
+  let activePrimaryData: any = null;
+
+  cy.on("tap", "node", (evt) => {
     const node = evt.target;
     const d = node.data();
+    activePrimaryData = d;
 
-    cy.elements().removeClass('highlighted dimmed');
-    const neighborhood = node.closedNeighborhood();
-    cy.elements().not(neighborhood).addClass('dimmed');
-    node.connectedEdges().addClass('highlighted');
+    cy.elements().removeClass("highlighted dimmed");
+    cy.elements().not(node.closedNeighborhood()).addClass("dimmed");
+    node.connectedEdges().addClass("highlighted");
 
-    // Actualizar ficha lateral
-    document.getElementById('p-name')!.textContent = d.fullName;
-    document.getElementById('p-meta')!.textContent = `${d.position} · ${d.team}`;
-    document.getElementById('p-mins')!.textContent = `${d.minutes}'`;
-    document.getElementById('p-prog')!.textContent = d.prog.toFixed(2);
-    document.getElementById('p-def')!.textContent = d.def.toFixed(2);
+    document.getElementById("p-name")!.textContent = d.name;
+    document.getElementById("p-meta")!.textContent =
+      `${d.position} · ${d.team}`;
+    const badge = document.getElementById("p-mins-badge")!;
+    badge.textContent = `${d.minutes} min`;
+    badge.classList.remove("hidden");
 
-    // Listar vecinos ordenados por similitud
-    const neighborsList = document.getElementById('p-neighbors')!;
-    const edges = node.connectedEdges().toArray().sort((a: any, b: any) => b.data('weight') - a.data('weight'));
+    const edges = node
+      .connectedEdges()
+      .toArray()
+      .sort((a: any, b: any) => b.data("weight") - a.data("weight"));
+    const neighborsData = edges.map((edge: any) => {
+      const other =
+        edge.source().id() === node.id() ? edge.target() : edge.source();
+      return { nodeData: other.data(), weight: edge.data("weight") };
+    });
 
-    neighborsList.innerHTML = edges
-      .map((edge: any) => {
-        const other = edge.source().id() === node.id() ? edge.target() : edge.source();
-        const pct = (edge.data('weight') * 100).toFixed(1);
+    const topCandidate =
+      neighborsData.length > 0 ? neighborsData[0].nodeData : null;
+
+    // Actualizar leyenda y dibujar radar
+    const legendEl = document.getElementById("radar-legend")!;
+    legendEl.classList.remove("hidden");
+    document.getElementById("legend-p1")!.textContent = d.name
+      .split(" ")
+      .slice(-1)[0];
+    document.getElementById("legend-p2")!.textContent = topCandidate
+      ? topCandidate.name.split(" ").slice(-1)[0]
+      : "Sin vecino";
+
+    renderRadarChart(d, topCandidate);
+
+    // Renderizar lista clicable de vecinos
+    const neighborsList = document.getElementById("p-neighbors")!;
+    if (neighborsData.length === 0) {
+      neighborsList.innerHTML = `<li class="text-slate-500 italic">Sin conexiones por encima del umbral actual.</li>`;
+      return;
+    }
+
+    neighborsList.innerHTML = neighborsData
+      .map((item: any, index: number) => {
+        const pct = (item.weight * 100).toFixed(1);
+        const activeClass =
+          index === 0
+            ? "border-[#95BFE5]/70 bg-slate-950/70"
+            : "border-slate-800 bg-slate-950/70";
         return `
-          <li class="flex justify-between items-center bg-slate-950/70 px-2.5 py-1.5 rounded border border-slate-800">
-            <span>${other.data('fullName')} <span class="text-slate-500">(${other.data('position').split(' ')[0]})</span></span>
-            <span class="font-mono text-amber-400 font-semibold">${pct}%</span>
+          <li
+            data-neighbor-idx="${index}"
+            class="neighbor-item flex justify-between items-center px-2.5 py-1.5 rounded border ${activeClass} hover:border-cyan-400 transition cursor-pointer"
+          >
+            <span class="truncate pr-2">
+              <strong class="text-slate-200">${item.nodeData.name}</strong>
+              <span class="text-slate-500 text-[11px]">(${item.nodeData.team})</span>
+            </span>
+            <span class="font-mono text-[#F77F00] font-semibold shrink-0">${pct}%</span>
           </li>
         `;
       })
-      .join('');
+      .join("");
+
+    // Permitir cambiar el jugador comparado en el radar haciendo clic en la lista
+    neighborsList.querySelectorAll(".neighbor-item").forEach((el) => {
+      el.addEventListener("click", () => {
+        const idx = Number(el.getAttribute("data-neighbor-idx"));
+        const chosen = neighborsData[idx].nodeData;
+
+        neighborsList.querySelectorAll(".neighbor-item").forEach((li) => {
+          li.classList.remove("border-[#95BFE5]/70", "bg-cyan-950/30");
+          li.classList.add("border-slate-800", "bg-slate-950/70");
+        });
+        el.classList.remove("border-slate-800", "bg-slate-950/70");
+        el.classList.add("border-[#95BFE5]/70", "bg-cyan-950/30");
+
+        document.getElementById("legend-p2")!.textContent = chosen.name
+          .split(" ")
+          .slice(-1)[0];
+        renderRadarChart(activePrimaryData, chosen);
+      });
+    });
   });
 
-  // Limpiar selección al hacer clic en el fondo
-  cy.on('tap', (evt) => {
+  cy.on("tap", (evt) => {
     if (evt.target === cy) {
-      cy.elements().removeClass('highlighted dimmed');
+      cy.elements().removeClass("highlighted dimmed");
     }
   });
 
-  // Filtros dinámicos (posición + umbral de similitud)
-  const posSelect = document.getElementById('pos-filter') as HTMLSelectElement;
-  const simSlider = document.getElementById('sim-slider') as HTMLInputElement;
-  const simLabel = document.getElementById('sim-value')!;
+  const posSelect = document.getElementById("pos-filter") as HTMLSelectElement;
+  const simSlider = document.getElementById("sim-slider") as HTMLInputElement;
+  const simLabel = document.getElementById("sim-value")!;
 
   function applyFilters() {
     const selectedPos = posSelect.value;
@@ -244,22 +449,23 @@ import graphData from '../../data/scouting_graph_data.json';
     simLabel.textContent = `${Math.round(minWeight * 100)}%`;
 
     cy.nodes().forEach((n) => {
-      const matchPos = selectedPos === 'ALL' || n.data('position') === selectedPos;
-      n.style('display', matchPos ? 'element' : 'none');
+      const matchPos =
+        selectedPos === "ALL" || n.data("position") === selectedPos;
+      n.style("display", matchPos ? "element" : "none");
     });
 
     cy.edges().forEach((e) => {
       const visibleEnds = e.source().visible() && e.target().visible();
-      const matchWeight = e.data('weight') >= minWeight;
-      e.style('display', visibleEnds && matchWeight ? 'element' : 'none');
+      const matchWeight = e.data("weight") >= minWeight;
+      e.style("display", visibleEnds && matchWeight ? "element" : "none");
     });
   }
 
-  posSelect.addEventListener('change', applyFilters);
-  simSlider.addEventListener('input', applyFilters);
+  posSelect.addEventListener("change", applyFilters);
+  simSlider.addEventListener("input", applyFilters);
 
-  document.getElementById('reset-btn')!.addEventListener('click', () => {
-    cy.elements().removeClass('highlighted dimmed');
+  document.getElementById("reset-btn")!.addEventListener("click", () => {
+    cy.elements().removeClass("highlighted dimmed");
     cy.fit(undefined, 40);
   });
 </script>

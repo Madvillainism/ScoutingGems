@@ -8,7 +8,11 @@
       "team": "Aston Villa",
       "position": "Right Back",
       "minutes": 371,
+      "pass_acc": 70.6,
+      "passes_p90": 51.91,
       "prog_passes_p90": 18.44,
+      "crosses_p90": 4.85,
+      "key_passes_p90": 1.7,
       "def_actions_p90": 17.71
     },
     {
@@ -19,7 +23,11 @@
       "team": "Liverpool",
       "position": "Left Back",
       "minutes": 370,
+      "pass_acc": 81.8,
+      "passes_p90": 63.0,
       "prog_passes_p90": 14.11,
+      "crosses_p90": 3.41,
+      "key_passes_p90": 3.41,
       "def_actions_p90": 23.84
     },
     {
@@ -30,7 +38,11 @@
       "team": "Manchester City",
       "position": "Left Back",
       "minutes": 366,
+      "pass_acc": 73.6,
+      "passes_p90": 59.51,
       "prog_passes_p90": 13.28,
+      "crosses_p90": 3.93,
+      "key_passes_p90": 1.72,
       "def_actions_p90": 16.23
     },
     {
@@ -41,7 +53,11 @@
       "team": "Manchester City",
       "position": "Right Back",
       "minutes": 369,
+      "pass_acc": 70.8,
+      "passes_p90": 78.54,
       "prog_passes_p90": 19.51,
+      "crosses_p90": 1.71,
+      "key_passes_p90": 1.46,
       "def_actions_p90": 21.71
     },
     {
@@ -52,7 +68,11 @@
       "team": "Sunderland",
       "position": "Right Back",
       "minutes": 437,
+      "pass_acc": 69.3,
+      "passes_p90": 38.92,
       "prog_passes_p90": 13.39,
+      "crosses_p90": 0.41,
+      "key_passes_p90": 0.21,
       "def_actions_p90": 33.16
     },
     {
@@ -63,7 +83,11 @@
       "team": "Chelsea",
       "position": "Right Back",
       "minutes": 279,
+      "pass_acc": 81.9,
+      "passes_p90": 55.16,
       "prog_passes_p90": 8.39,
+      "crosses_p90": 1.94,
+      "key_passes_p90": 0.32,
       "def_actions_p90": 24.19
     },
     {
@@ -74,7 +98,11 @@
       "team": "AFC Bournemouth",
       "position": "Left Back",
       "minutes": 545,
+      "pass_acc": 78.5,
+      "passes_p90": 62.92,
       "prog_passes_p90": 14.04,
+      "crosses_p90": 1.98,
+      "key_passes_p90": 0.5,
       "def_actions_p90": 14.7
     },
     {
@@ -85,7 +113,11 @@
       "team": "Leicester City",
       "position": "Left Back",
       "minutes": 273,
+      "pass_acc": 69.2,
+      "passes_p90": 69.56,
       "prog_passes_p90": 25.71,
+      "crosses_p90": 3.96,
+      "key_passes_p90": 1.65,
       "def_actions_p90": 28.35
     },
     {
@@ -96,7 +128,11 @@
       "team": "West Bromwich Albion",
       "position": "Right Back",
       "minutes": 472,
+      "pass_acc": 62.8,
+      "passes_p90": 44.62,
       "prog_passes_p90": 17.16,
+      "crosses_p90": 1.72,
+      "key_passes_p90": 0.76,
       "def_actions_p90": 22.12
     },
     {
@@ -107,7 +143,11 @@
       "team": "Chelsea",
       "position": "Left Back",
       "minutes": 451,
+      "pass_acc": 79.9,
+      "passes_p90": 64.46,
       "prog_passes_p90": 16.96,
+      "crosses_p90": 1.2,
+      "key_passes_p90": 0.6,
       "def_actions_p90": 27.54
     },
     {
@@ -118,7 +158,11 @@
       "team": "Newcastle United",
       "position": "Right Back",
       "minutes": 278,
+      "pass_acc": 69.2,
+      "passes_p90": 55.68,
       "prog_passes_p90": 18.13,
+      "crosses_p90": 3.88,
+      "key_passes_p90": 1.62,
       "def_actions_p90": 24.6
     },
     {
@@ -129,7 +173,11 @@
       "team": "Sunderland",
       "position": "Right Back",
       "minutes": 371,
+      "pass_acc": 66.2,
+      "passes_p90": 33.72,
       "prog_passes_p90": 8.49,
+      "crosses_p90": 1.94,
+      "key_passes_p90": 0.49,
       "def_actions_p90": 25.96
     },
     {
@@ -140,7 +188,11 @@
       "team": "Stoke City",
       "position": "Left Back",
       "minutes": 651,
+      "pass_acc": 71.4,
+      "passes_p90": 56.96,
       "prog_passes_p90": 18.39,
+      "crosses_p90": 0.69,
+      "key_passes_p90": 0.14,
       "def_actions_p90": 32.9
     },
     {
@@ -151,7 +203,11 @@
       "team": "Stoke City",
       "position": "Right Back",
       "minutes": 608,
+      "pass_acc": 77.6,
+      "passes_p90": 41.0,
       "prog_passes_p90": 16.28,
+      "crosses_p90": 1.18,
+      "key_passes_p90": 0.3,
       "def_actions_p90": 18.8
     },
     {
@@ -162,7 +218,11 @@
       "team": "Arsenal",
       "position": "Right Back",
       "minutes": 830,
+      "pass_acc": 83.3,
+      "passes_p90": 54.54,
       "prog_passes_p90": 7.7,
+      "crosses_p90": 1.52,
+      "key_passes_p90": 0.0,
       "def_actions_p90": 17.13
     },
     {
@@ -173,7 +233,11 @@
       "team": "Arsenal",
       "position": "Left Back",
       "minutes": 832,
+      "pass_acc": 80.8,
+      "passes_p90": 66.42,
       "prog_passes_p90": 10.82,
+      "crosses_p90": 3.25,
+      "key_passes_p90": 0.97,
       "def_actions_p90": 19.36
     },
     {
@@ -184,7 +248,11 @@
       "team": "Crystal Palace",
       "position": "Right Back",
       "minutes": 377,
+      "pass_acc": 76.3,
+      "passes_p90": 50.37,
       "prog_passes_p90": 12.65,
+      "crosses_p90": 0.95,
+      "key_passes_p90": 0.48,
       "def_actions_p90": 25.31
     },
     {
@@ -195,7 +263,11 @@
       "team": "Swansea City",
       "position": "Right Back",
       "minutes": 374,
+      "pass_acc": 73.1,
+      "passes_p90": 70.75,
       "prog_passes_p90": 16.12,
+      "crosses_p90": 2.17,
+      "key_passes_p90": 0.72,
       "def_actions_p90": 23.1
     },
     {
@@ -206,7 +278,11 @@
       "team": "Tottenham Hotspur",
       "position": "Right Back",
       "minutes": 275,
+      "pass_acc": 78.3,
+      "passes_p90": 52.69,
       "prog_passes_p90": 12.11,
+      "crosses_p90": 1.31,
+      "key_passes_p90": 0.33,
       "def_actions_p90": 28.8
     },
     {
@@ -217,7 +293,11 @@
       "team": "Everton",
       "position": "Left Back",
       "minutes": 276,
+      "pass_acc": 73.8,
+      "passes_p90": 60.98,
       "prog_passes_p90": 13.7,
+      "crosses_p90": 2.93,
+      "key_passes_p90": 1.63,
       "def_actions_p90": 26.74
     },
     {
@@ -228,7 +308,11 @@
       "team": "Manchester United",
       "position": "Left Back",
       "minutes": 277,
+      "pass_acc": 77.7,
+      "passes_p90": 39.31,
       "prog_passes_p90": 7.47,
+      "crosses_p90": 2.6,
+      "key_passes_p90": 0.32,
       "def_actions_p90": 18.84
     },
     {
@@ -239,7 +323,11 @@
       "team": "Watford",
       "position": "Left Back",
       "minutes": 276,
+      "pass_acc": 62.5,
+      "passes_p90": 31.3,
       "prog_passes_p90": 8.48,
+      "crosses_p90": 0.33,
+      "key_passes_p90": 0.33,
       "def_actions_p90": 22.17
     },
     {
@@ -250,7 +338,11 @@
       "team": "Liverpool",
       "position": "Right Back",
       "minutes": 465,
+      "pass_acc": 81.7,
+      "passes_p90": 55.94,
       "prog_passes_p90": 9.1,
+      "crosses_p90": 1.94,
+      "key_passes_p90": 1.16,
       "def_actions_p90": 20.71
     },
     {
@@ -261,7 +353,11 @@
       "team": "Swansea City",
       "position": "Left Back",
       "minutes": 374,
+      "pass_acc": 77.6,
+      "passes_p90": 50.53,
       "prog_passes_p90": 12.51,
+      "crosses_p90": 1.68,
+      "key_passes_p90": 0.48,
       "def_actions_p90": 18.29
     },
     {
@@ -272,7 +368,11 @@
       "team": "Crystal Palace",
       "position": "Left Back",
       "minutes": 277,
+      "pass_acc": 74.5,
+      "passes_p90": 66.28,
       "prog_passes_p90": 21.77,
+      "crosses_p90": 4.22,
+      "key_passes_p90": 1.62,
       "def_actions_p90": 14.95
     },
     {
@@ -283,7 +383,11 @@
       "team": "Sunderland",
       "position": "Left Back",
       "minutes": 557,
+      "pass_acc": 72.5,
+      "passes_p90": 38.78,
       "prog_passes_p90": 11.31,
+      "crosses_p90": 0.48,
+      "key_passes_p90": 0.32,
       "def_actions_p90": 21.33
     },
     {
@@ -294,7 +398,11 @@
       "team": "Southampton",
       "position": "Left Back",
       "minutes": 272,
+      "pass_acc": 79.2,
+      "passes_p90": 41.36,
       "prog_passes_p90": 9.6,
+      "crosses_p90": 0.66,
+      "key_passes_p90": 0.66,
       "def_actions_p90": 17.21
     },
     {
@@ -305,7 +413,11 @@
       "team": "AFC Bournemouth",
       "position": "Right Back",
       "minutes": 373,
+      "pass_acc": 75.3,
+      "passes_p90": 78.18,
       "prog_passes_p90": 18.82,
+      "crosses_p90": 5.31,
+      "key_passes_p90": 1.69,
       "def_actions_p90": 22.2
     }
   ],
