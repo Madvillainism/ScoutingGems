@@ -356,7 +356,6 @@ import graphData from "../../data/scouting_graph_data.json";
     const node = evt.target;
     const d = node.data();
     activePrimaryData = d;
-    console.log("tap node", d.name);
 
     cy.elements().removeClass("highlighted dimmed");
     cy.elements().not(node.closedNeighborhood()).addClass("dimmed");
