@@ -1,6 +1,9 @@
 ---
 import '../styles/global.css';
 import ScoutingGraph from "../components/ScoutingGraph.astro";
+import PlayerTable from "../components/PlayerTable.astro";
+import PlayerCompare from "../components/PlayerCompare.astro";
+import SquadInput from "../components/SquadInput.astro";
 ---
 
 <html lang="es">
@@ -10,6 +13,11 @@ import ScoutingGraph from "../components/ScoutingGraph.astro";
     <title>Scouting Graph Explorer | TFM</title>
   </head>
   <body class="bg-slate-900 min-h-screen py-10 px-4">
-    <ScoutingGraph />
+    <main class="max-w-7xl mx-auto space-y-8">
+      <ScoutingGraph />
+      <PlayerTable />
+      <PlayerCompare />
+      <SquadInput />
+    </main>
   </body>
 </html>
