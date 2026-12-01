@@ -170,7 +170,6 @@ import graphData from "../../data/scouting_graph_data.json";
   const rawData = JSON.parse(
     document.getElementById("scouting-json")!.textContent!,
   );
-  const bounds = rawData.bounds;
 
   const posColors: Record<string, string> = {
     "Right Back": "#670E36",
@@ -187,6 +186,13 @@ import graphData from "../../data/scouting_graph_data.json";
     { key: "key_passes_p90", label: "Pases Clave/90" },
     { key: "def_actions_p90", label: "Acc. Def/90" },
   ];
+
+  // Rangos min/max por eje, derivados de los datos reales (el JSON no los incluye).
+  const bounds: Record<string, { min: number; max: number }> = {};
+  for (const axis of radarAxes) {
+    const vals = rawData.nodes.map((n: any) => Number(n[axis.key]));
+    bounds[axis.key] = { min: Math.min(...vals), max: Math.max(...vals) };
+  }
 
   // Función generadora del Radar Comparativo en SVG puro
   function renderRadarChart(p1: any, p2: any | null) {
@@ -289,7 +295,7 @@ import graphData from "../../data/scouting_graph_data.json";
   const cy = cytoscape({
     container: document.getElementById("cy"),
     elements,
-    layout: { name: "preset" },
+    layout: { name: "preset", fit: true, padding: 40 },
     style: [
       {
         selector: "node",
@@ -339,6 +345,9 @@ import graphData from "../../data/scouting_graph_data.json";
       },
     ],
   });
+
+  cy.fit(cy.elements(), 40);
+  cy.center();
 
   let activePrimaryData: any = null;
 
