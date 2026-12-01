@@ -1,8 +1,22 @@
 @import 'tailwindcss';
 
-@import 'tailwindcss';
-
 /* Base visual para el grafo de scouting */
+html {
+  color-scheme: dark;
+}
+
 body {
   background: #0f172a;
+  color: #e2e8f0;
+}
+
+/* Respetar preferencia de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
