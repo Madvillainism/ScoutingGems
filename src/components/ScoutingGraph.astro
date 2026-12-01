@@ -1,0 +1,265 @@
+---
+import '../styles/global.css';
+import graphData from '../../data/scouting_graph_data.json';
+---
+
+<section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
+  <!-- Cabecera y Controles -->
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-800">
+    <div>
+      <span class="text-xs font-semibold uppercase tracking-wider text-blue-400">TFM · Graph-Based Scouting</span>
+      <h2 class="text-2xl font-bold text-white mt-1">Red de Similitud Táctica (Grafo k-NN)</h2>
+      <p class="text-sm text-slate-400">Haz clic en un jugador para inspeccionar su perfil y conexiones funcionales.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <!-- Filtro de Posición -->
+      <select
+        id="pos-filter"
+        class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-blue-500"
+      >
+        <option value="ALL">Todas las posiciones</option>
+        <option value="Right Back">Right Back</option>
+        <option value="Left Back">Left Back</option>
+        <option value="Right Wing Back">Right Wing Back</option>
+        <option value="Left Wing Back">Left Wing Back</option>
+      </select>
+
+      <!-- Umbral de Similitud -->
+      <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5">
+        <label for="sim-slider" class="text-xs text-slate-400">Similitud min:</label>
+        <input id="sim-slider" type="range" min="0.40" max="0.95" step="0.05" value="0.45" class="w-24 accent-blue-500" />
+        <span id="sim-value" class="text-xs font-mono text-blue-400 w-9">45%</span>
+      </div>
+
+      <!-- Botón Reset Vista -->
+      <button
+        id="reset-btn"
+        class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer"
+      >
+        Centrar Grafo
+      </button>
+    </div>
+  </div>
+
+  <!-- Contenedor Principal: Lienzo Grafo + Ficha de Scouting -->
+  <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mt-6">
+    <!-- Grafo Cytoscape -->
+    <div class="lg:col-span-3 relative bg-slate-900/70 rounded-xl border border-slate-800 overflow-hidden h-[560px]">
+      <div id="cy" class="w-full h-full"></div>
+
+      <!-- Leyenda flotante -->
+      <div class="absolute bottom-3 left-3 flex flex-wrap gap-3 bg-slate-950/85 backdrop-blur px-3 py-2 rounded-lg border border-slate-800 text-xs">
+        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-blue-500"></i> Right Back</span>
+        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-purple-500"></i> Left Back</span>
+        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-cyan-500"></i> Right Wing Back</span>
+        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-pink-500"></i> Left Wing Back</span>
+      </div>
+    </div>
+
+    <!-- Panel Lateral de Detalles del Jugador -->
+    <aside class="bg-slate-900/90 rounded-xl border border-slate-800 p-5 flex flex-col justify-between">
+      <div id="player-card">
+        <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Ficha Técnica</div>
+        <h3 id="p-name" class="text-xl font-bold text-white mt-1">Selecciona un nodo</h3>
+        <p id="p-meta" class="text-sm text-blue-400 mt-0.5">—</p>
+
+        <div class="mt-6 space-y-3 text-sm">
+          <div class="flex justify-between py-2 border-b border-slate-800">
+            <span class="text-slate-400">Minutos jugados</span>
+            <span id="p-mins" class="font-mono font-semibold text-slate-200">-</span>
+          </div>
+          <div class="flex justify-between py-2 border-b border-slate-800">
+            <span class="text-slate-400">Pases Progresivos / 90</span>
+            <span id="p-prog" class="font-mono font-semibold text-emerald-400">-</span>
+          </div>
+          <div class="flex justify-between py-2 border-b border-slate-800">
+            <span class="text-slate-400">Acciones Defensivas / 90</span>
+            <span id="p-def" class="font-mono font-semibold text-purple-400">-</span>
+          </div>
+        </div>
+
+        <div class="mt-6">
+          <h4 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">Vecinos más similares</h4>
+          <ul id="p-neighbors" class="space-y-2 text-xs text-slate-300">
+            <li class="text-slate-500 italic">Haz clic en un jugador del grafo para listar sus recomendaciones.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] text-slate-500">
+        Datos procesados con StatsBomb Open Data · Similitud Coseno + Topología k-NN.
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- Inyectar datos JSON de forma segura al cliente -->
+<script id="scouting-json" type="application/json" set:html={JSON.stringify(graphData)}></script>
+
+<script>
+  import cytoscape from 'cytoscape';
+
+  const rawData = JSON.parse(document.getElementById('scouting-json')!.textContent!);
+
+  const posColors: Record<string, string> = {
+    'Right Back': '#3b82f6',
+    'Left Back': '#8b5cf6',
+    'Right Wing Back': '#06b6d4',
+    'Left Wing Back': '#ec4899',
+  };
+
+  // Transformar nodos y enlaces al formato de Cytoscape
+  const elements = [
+    ...rawData.nodes.map((n: any) => ({
+      data: {
+        id: String(n.id),
+        label: n.name.split(' ').slice(-1)[0],
+        fullName: n.name,
+        team: n.team,
+        position: n.position,
+        minutes: n.minutes,
+        prog: n.prog_passes_p90,
+        def: n.def_actions_p90,
+        color: posColors[n.position] || '#64748b',
+      },
+      position: { x: n.x * 450, y: n.y * 450 },
+    })),
+    ...rawData.links.map((l: any, idx: number) => ({
+      data: {
+        id: `e-${idx}`,
+        source: String(l.source),
+        target: String(l.target),
+        weight: l.weight,
+      },
+    })),
+  ];
+
+  const cy = cytoscape({
+    container: document.getElementById('cy'),
+    elements,
+    layout: { name: 'preset' },
+    style: [
+      {
+        selector: 'node',
+        style: {
+          'background-color': 'data(color)',
+          label: 'data(label)',
+          color: '#e2e8f0',
+          'font-size': '11px',
+          'text-valign': 'top',
+          'text-margin-y': -6,
+          width: 24,
+          height: 24,
+          'border-width': 2,
+          'border-color': '#0f172a',
+        },
+      },
+      {
+        selector: 'node:selected',
+        style: {
+          'background-color': '#f59e0b',
+          width: 34,
+          height: 34,
+          'border-width': 3,
+          'border-color': '#fef3c7',
+        },
+      },
+      {
+        selector: 'edge',
+        style: {
+          width: 'mapData(weight, 0.4, 1.0, 1, 5)',
+          'line-color': '#475569',
+          opacity: 0.55,
+          'curve-style': 'bezier',
+        },
+      },
+      {
+        selector: 'edge.highlighted',
+        style: {
+          'line-color': '#f59e0b',
+          opacity: 1,
+          width: 3.5,
+        },
+      },
+      {
+        selector: '.dimmed',
+        style: {
+          opacity: 0.12,
+        },
+      },
+    ],
+  });
+
+  // Interacción al hacer clic en un nodo
+  cy.on('tap', 'node', (evt) => {
+    const node = evt.target;
+    const d = node.data();
+
+    cy.elements().removeClass('highlighted dimmed');
+    const neighborhood = node.closedNeighborhood();
+    cy.elements().not(neighborhood).addClass('dimmed');
+    node.connectedEdges().addClass('highlighted');
+
+    // Actualizar ficha lateral
+    document.getElementById('p-name')!.textContent = d.fullName;
+    document.getElementById('p-meta')!.textContent = `${d.position} · ${d.team}`;
+    document.getElementById('p-mins')!.textContent = `${d.minutes}'`;
+    document.getElementById('p-prog')!.textContent = d.prog.toFixed(2);
+    document.getElementById('p-def')!.textContent = d.def.toFixed(2);
+
+    // Listar vecinos ordenados por similitud
+    const neighborsList = document.getElementById('p-neighbors')!;
+    const edges = node.connectedEdges().toArray().sort((a: any, b: any) => b.data('weight') - a.data('weight'));
+
+    neighborsList.innerHTML = edges
+      .map((edge: any) => {
+        const other = edge.source().id() === node.id() ? edge.target() : edge.source();
+        const pct = (edge.data('weight') * 100).toFixed(1);
+        return `
+          <li class="flex justify-between items-center bg-slate-950/70 px-2.5 py-1.5 rounded border border-slate-800">
+            <span>${other.data('fullName')} <span class="text-slate-500">(${other.data('position').split(' ')[0]})</span></span>
+            <span class="font-mono text-amber-400 font-semibold">${pct}%</span>
+          </li>
+        `;
+      })
+      .join('');
+  });
+
+  // Limpiar selección al hacer clic en el fondo
+  cy.on('tap', (evt) => {
+    if (evt.target === cy) {
+      cy.elements().removeClass('highlighted dimmed');
+    }
+  });
+
+  // Filtros dinámicos (posición + umbral de similitud)
+  const posSelect = document.getElementById('pos-filter') as HTMLSelectElement;
+  const simSlider = document.getElementById('sim-slider') as HTMLInputElement;
+  const simLabel = document.getElementById('sim-value')!;
+
+  function applyFilters() {
+    const selectedPos = posSelect.value;
+    const minWeight = parseFloat(simSlider.value);
+    simLabel.textContent = `${Math.round(minWeight * 100)}%`;
+
+    cy.nodes().forEach((n) => {
+      const matchPos = selectedPos === 'ALL' || n.data('position') === selectedPos;
+      n.style('display', matchPos ? 'element' : 'none');
+    });
+
+    cy.edges().forEach((e) => {
+      const visibleEnds = e.source().visible() && e.target().visible();
+      const matchWeight = e.data('weight') >= minWeight;
+      e.style('display', visibleEnds && matchWeight ? 'element' : 'none');
+    });
+  }
+
+  posSelect.addEventListener('change', applyFilters);
+  simSlider.addEventListener('input', applyFilters);
+
+  document.getElementById('reset-btn')!.addEventListener('click', () => {
+    cy.elements().removeClass('highlighted dimmed');
+    cy.fit(undefined, 40);
+  });
+</script>

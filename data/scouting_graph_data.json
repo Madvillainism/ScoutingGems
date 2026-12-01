@@ -1,0 +1,404 @@
+{
+  "nodes": [
+    {
+      "id": 0,
+      "x": -0.03264039698731909,
+      "y": -0.20784432465880193,
+      "name": "Alan Hutton",
+      "team": "Aston Villa",
+      "position": "Right Back",
+      "minutes": 371,
+      "prog_passes_p90": 18.44,
+      "def_actions_p90": 17.71
+    },
+    {
+      "id": 1,
+      "x": 0.8575631339483774,
+      "y": 0.20086001751090296,
+      "name": "Alberto Moreno Pérez",
+      "team": "Liverpool",
+      "position": "Left Back",
+      "minutes": 370,
+      "prog_passes_p90": 14.11,
+      "def_actions_p90": 23.84
+    },
+    {
+      "id": 2,
+      "x": -0.1756240464850142,
+      "y": -0.413934217345305,
+      "name": "Aleksandar Kolarov",
+      "team": "Manchester City",
+      "position": "Left Back",
+      "minutes": 366,
+      "prog_passes_p90": 13.28,
+      "def_actions_p90": 16.23
+    },
+    {
+      "id": 3,
+      "x": -0.9227729028033053,
+      "y": 0.35603578445798206,
+      "name": "Bacary Sagna",
+      "team": "Manchester City",
+      "position": "Right Back",
+      "minutes": 369,
+      "prog_passes_p90": 19.51,
+      "def_actions_p90": 21.71
+    },
+    {
+      "id": 4,
+      "x": 0.477849542488772,
+      "y": -0.21436988925041892,
+      "name": "Billy Jones",
+      "team": "Sunderland",
+      "position": "Right Back",
+      "minutes": 437,
+      "prog_passes_p90": 13.39,
+      "def_actions_p90": 33.16
+    },
+    {
+      "id": 5,
+      "x": -0.5912356117174631,
+      "y": 0.8940487223506027,
+      "name": "Branislav Ivanović",
+      "team": "Chelsea",
+      "position": "Right Back",
+      "minutes": 279,
+      "prog_passes_p90": 8.39,
+      "def_actions_p90": 24.19
+    },
+    {
+      "id": 6,
+      "x": 0.8083923449337413,
+      "y": -0.40362677198068064,
+      "name": "Charlie Daniels",
+      "team": "AFC Bournemouth",
+      "position": "Left Back",
+      "minutes": 545,
+      "prog_passes_p90": 14.04,
+      "def_actions_p90": 14.7
+    },
+    {
+      "id": 7,
+      "x": -0.8270421688786656,
+      "y": -0.4046424773212356,
+      "name": "Christian Fuchs",
+      "team": "Leicester City",
+      "position": "Left Back",
+      "minutes": 273,
+      "prog_passes_p90": 25.71,
+      "def_actions_p90": 28.35
+    },
+    {
+      "id": 8,
+      "x": -0.6179274055908437,
+      "y": 0.6511810951669974,
+      "name": "Craig Dawson",
+      "team": "West Bromwich Albion",
+      "position": "Right Back",
+      "minutes": 472,
+      "prog_passes_p90": 17.16,
+      "def_actions_p90": 22.12
+    },
+    {
+      "id": 9,
+      "x": 0.20737494342374016,
+      "y": -0.7147422188202611,
+      "name": "César Azpilicueta Tanco",
+      "team": "Chelsea",
+      "position": "Left Back",
+      "minutes": 451,
+      "prog_passes_p90": 16.96,
+      "def_actions_p90": 27.54
+    },
+    {
+      "id": 10,
+      "x": 0.2370067960466077,
+      "y": -0.4176120443985715,
+      "name": "Daryl Janmaat",
+      "team": "Newcastle United",
+      "position": "Right Back",
+      "minutes": 278,
+      "prog_passes_p90": 18.13,
+      "def_actions_p90": 24.6
+    },
+    {
+      "id": 11,
+      "x": -0.6195947248924635,
+      "y": -0.5669371279833217,
+      "name": "DeAndre Yedlin",
+      "team": "Sunderland",
+      "position": "Right Back",
+      "minutes": 371,
+      "prog_passes_p90": 8.49,
+      "def_actions_p90": 25.96
+    },
+    {
+      "id": 12,
+      "x": 0.3568018638256185,
+      "y": 0.8306434523717289,
+      "name": "Erik Pieters",
+      "team": "Stoke City",
+      "position": "Left Back",
+      "minutes": 651,
+      "prog_passes_p90": 18.39,
+      "def_actions_p90": 32.9
+    },
+    {
+      "id": 13,
+      "x": -0.8992227128048099,
+      "y": 0.1905738439052218,
+      "name": "Glen Johnson",
+      "team": "Stoke City",
+      "position": "Right Back",
+      "minutes": 608,
+      "prog_passes_p90": 16.28,
+      "def_actions_p90": 18.8
+    },
+    {
+      "id": 14,
+      "x": 0.4616309616400085,
+      "y": -0.2847783609573195,
+      "name": "Héctor Bellerín Moruno",
+      "team": "Arsenal",
+      "position": "Right Back",
+      "minutes": 830,
+      "prog_passes_p90": 7.7,
+      "def_actions_p90": 17.13
+    },
+    {
+      "id": 15,
+      "x": 0.3258328817079375,
+      "y": -0.6390893622959433,
+      "name": "Ignacio Monreal Eraso",
+      "team": "Arsenal",
+      "position": "Left Back",
+      "minutes": 832,
+      "prog_passes_p90": 10.82,
+      "def_actions_p90": 19.36
+    },
+    {
+      "id": 16,
+      "x": -0.26265190584849335,
+      "y": 1.0,
+      "name": "Joel Ward",
+      "team": "Crystal Palace",
+      "position": "Right Back",
+      "minutes": 377,
+      "prog_passes_p90": 12.65,
+      "def_actions_p90": 25.31
+    },
+    {
+      "id": 17,
+      "x": 0.743035279684488,
+      "y": 0.6649237814257254,
+      "name": "Kyle Naughton",
+      "team": "Swansea City",
+      "position": "Right Back",
+      "minutes": 374,
+      "prog_passes_p90": 16.12,
+      "def_actions_p90": 23.1
+    },
+    {
+      "id": 18,
+      "x": -0.3482425622938067,
+      "y": -0.8225093870044431,
+      "name": "Kyle Walker",
+      "team": "Tottenham Hotspur",
+      "position": "Right Back",
+      "minutes": 275,
+      "prog_passes_p90": 12.11,
+      "def_actions_p90": 28.8
+    },
+    {
+      "id": 19,
+      "x": 0.8174039370831907,
+      "y": -0.18710787942662246,
+      "name": "Leighton Baines",
+      "team": "Everton",
+      "position": "Left Back",
+      "minutes": 276,
+      "prog_passes_p90": 13.7,
+      "def_actions_p90": 26.74
+    },
+    {
+      "id": 20,
+      "x": -0.911087809676483,
+      "y": -0.1377411651276913,
+      "name": "Matteo Darmian",
+      "team": "Manchester United",
+      "position": "Left Back",
+      "minutes": 277,
+      "prog_passes_p90": 7.47,
+      "def_actions_p90": 18.84
+    },
+    {
+      "id": 21,
+      "x": -0.8741084469529067,
+      "y": 0.566850697837604,
+      "name": "Nathan Aké",
+      "team": "Watford",
+      "position": "Left Back",
+      "minutes": 276,
+      "prog_passes_p90": 8.48,
+      "def_actions_p90": 22.17
+    },
+    {
+      "id": 22,
+      "x": 0.25185929787950917,
+      "y": -0.24970523245412107,
+      "name": "Nathaniel Edwin Clyne",
+      "team": "Liverpool",
+      "position": "Right Back",
+      "minutes": 465,
+      "prog_passes_p90": 9.1,
+      "def_actions_p90": 20.71
+    },
+    {
+      "id": 23,
+      "x": 0.5980933044863435,
+      "y": -0.3414199659039447,
+      "name": "Neil Taylor",
+      "team": "Swansea City",
+      "position": "Left Back",
+      "minutes": 374,
+      "prog_passes_p90": 12.51,
+      "def_actions_p90": 18.29
+    },
+    {
+      "id": 24,
+      "x": -0.17269698289048616,
+      "y": -0.252603631095121,
+      "name": "Pape N''Diaye Souaré",
+      "team": "Crystal Palace",
+      "position": "Left Back",
+      "minutes": 277,
+      "prog_passes_p90": 21.77,
+      "def_actions_p90": 14.95
+    },
+    {
+      "id": 25,
+      "x": 0.7425833314379136,
+      "y": 0.555232173319594,
+      "name": "Patrick van Aanholt",
+      "team": "Sunderland",
+      "position": "Left Back",
+      "minutes": 557,
+      "prog_passes_p90": 11.31,
+      "def_actions_p90": 21.33
+    },
+    {
+      "id": 26,
+      "x": 0.5521932248736531,
+      "y": 0.2687191426300408,
+      "name": "Ryan Bertrand",
+      "team": "Southampton",
+      "position": "Left Back",
+      "minutes": 272,
+      "prog_passes_p90": 9.6,
+      "def_actions_p90": 17.21
+    },
+    {
+      "id": 27,
+      "x": -0.1827731656378414,
+      "y": 0.0795953450474029,
+      "name": "Simon Francis",
+      "team": "AFC Bournemouth",
+      "position": "Right Back",
+      "minutes": 373,
+      "prog_passes_p90": 18.82,
+      "def_actions_p90": 22.2
+    }
+  ],
+  "links": [
+    {
+      "source": 0,
+      "target": 2,
+      "weight": 0.6404
+    },
+    {
+      "source": 0,
+      "target": 10,
+      "weight": 0.623
+    },
+    {
+      "source": 0,
+      "target": 24,
+      "weight": 0.4672
+    },
+    {
+      "source": 2,
+      "target": 27,
+      "weight": 0.4531
+    },
+    {
+      "source": 2,
+      "target": 24,
+      "weight": 0.4291
+    },
+    {
+      "source": 2,
+      "target": 15,
+      "weight": 0.4255
+    },
+    {
+      "source": 4,
+      "target": 9,
+      "weight": 0.6617
+    },
+    {
+      "source": 8,
+      "target": 21,
+      "weight": 0.4127
+    },
+    {
+      "source": 10,
+      "target": 24,
+      "weight": 0.442
+    },
+    {
+      "source": 10,
+      "target": 19,
+      "weight": 0.4021
+    },
+    {
+      "source": 12,
+      "target": 25,
+      "weight": 0.4465
+    },
+    {
+      "source": 13,
+      "target": 21,
+      "weight": 0.4832
+    },
+    {
+      "source": 14,
+      "target": 22,
+      "weight": 0.5072
+    },
+    {
+      "source": 14,
+      "target": 15,
+      "weight": 0.4889
+    },
+    {
+      "source": 14,
+      "target": 26,
+      "weight": 0.4421
+    },
+    {
+      "source": 14,
+      "target": 23,
+      "weight": 0.4109
+    },
+    {
+      "source": 15,
+      "target": 22,
+      "weight": 0.5546
+    },
+    {
+      "source": 24,
+      "target": 27,
+      "weight": 0.5326
+    }
+  ]
+}
