@@ -1,0 +1,128 @@
+---
+import graphData from "../../data/scouting_graph_data.json";
+
+const nodes = graphData.nodes as any[];
+---
+
+<section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+    <div>
+      <span class="text-xs font-semibold uppercase tracking-wider text-[#95BFE5]">
+        Datos en crudo
+      </span>
+      <h2 class="text-2xl font-bold text-white mt-1">Jugadores del grafo</h2>
+      <p class="text-sm text-slate-400">
+        {nodes.length} nodos del dataset. Clic en una columna para ordenar.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <select
+        id="table-pos-filter"
+        class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]"
+      >
+        <option value="ALL">Todas las posiciones</option>
+        <option value="Right Back">Right Back</option>
+        <option value="Left Back">Left Back</option>
+        <option value="Right Wing Back">Right Wing Back</option>
+        <option value="Left Wing Back">Left Wing Back</option>
+      </select>
+      <input
+        id="table-search"
+        type="search"
+        placeholder="Buscar jugador o equipo"
+        class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5] w-56"
+      />
+    </div>
+  </div>
+
+  <div class="mt-4 overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
+        <tr>
+          <th class="px-3 py-2 cursor-pointer select-none" data-sort="name">Jugador</th>
+          <th class="px-3 py-2 cursor-pointer select-none" data-sort="team">Equipo</th>
+          <th class="px-3 py-2 cursor-pointer select-none" data-sort="position">Posición</th>
+          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="minutes">Min</th>
+          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="pass_acc">Prec. Pase %</th>
+          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="passes_p90">Pases/90</th>
+          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="prog_passes_p90">Pases Prog/90</th>
+          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="crosses_p90">Centros/90</th>
+          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="key_passes_p90">Pases Clave/90</th>
+          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="def_actions_p90">Acc. Def/90</th>
+        </tr>
+      </thead>
+      <tbody id="table-body" class="divide-y divide-slate-800"></tbody>
+    </table>
+  </div>
+  <p id="table-count" class="mt-3 text-xs text-slate-500"></p>
+</section>
+
+<script
+  id="table-json"
+  type="application/json"
+  set:html={JSON.stringify(graphData)}
+></script>
+
+<script>
+  const rawData = JSON.parse(document.getElementById("table-json")!.textContent!);
+  const nodes = rawData.nodes;
+
+  const tbody = document.getElementById("table-body")!;
+  const countEl = document.getElementById("table-count")!;
+  const searchInput = document.getElementById("table-search") as HTMLInputElement;
+  const posFilter = document.getElementById("table-pos-filter") as HTMLSelectElement;
+
+  let sortKey = "name";
+  let sortDir = 1;
+
+  function render() {
+    const q = searchInput.value.toLowerCase().trim();
+    const pos = posFilter.value;
+    const filtered = nodes.filter((n: any) => {
+      const matchPos = pos === "ALL" || n.position === pos;
+      const matchQ = !q || n.name.toLowerCase().includes(q) || n.team.toLowerCase().includes(q);
+      return matchPos && matchQ;
+    });
+    const sorted = [...filtered].sort((a: any, b: any) => {
+      const va = a[sortKey];
+      const vb = b[sortKey];
+      if (typeof va === "string") return va.localeCompare(vb) * sortDir;
+      return (va - vb) * sortDir;
+    });
+
+    tbody.innerHTML = sorted
+      .map(
+        (n: any) => `
+        <tr class="hover:bg-slate-900/60">
+          <td class="px-3 py-2 font-medium text-slate-200">${n.name}</td>
+          <td class="px-3 py-2 text-slate-400">${n.team}</td>
+          <td class="px-3 py-2 text-slate-300">${n.position}</td>
+          <td class="px-3 py-2 text-right font-mono">${n.minutes}</td>
+          <td class="px-3 py-2 text-right font-mono">${n.pass_acc}</td>
+          <td class="px-3 py-2 text-right font-mono">${n.passes_p90}</td>
+          <td class="px-3 py-2 text-right font-mono">${n.prog_passes_p90}</td>
+          <td class="px-3 py-2 text-right font-mono">${n.crosses_p90}</td>
+          <td class="px-3 py-2 text-right font-mono">${n.key_passes_p90}</td>
+          <td class="px-3 py-2 text-right font-mono">${n.def_actions_p90}</td>
+        </tr>`
+      )
+      .join("");
+    countEl.textContent = `Mostrando ${sorted.length} de ${nodes.length} jugadores.`;
+  }
+
+  document.querySelectorAll("th[data-sort]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = (th as HTMLElement).dataset.sort!;
+      if (sortKey === key) sortDir = -sortDir;
+      else {
+        sortKey = key;
+        sortDir = 1;
+      }
+      render();
+    });
+  });
+
+  searchInput.addEventListener("input", render);
+  posFilter.addEventListener("change", render);
+  render();
+</script>

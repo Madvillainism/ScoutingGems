@@ -1,6 +1,9 @@
 ---
 import '../styles/global.css';
 import ScoutingGraph from '../components/ScoutingGraph.astro';
+import PlayerTable from '../components/PlayerTable.astro';
+import PlayerCompare from '../components/PlayerCompare.astro';
+import SquadInput from '../components/SquadInput.astro';
 ---
 
 <html lang="es">
@@ -14,11 +17,18 @@ import ScoutingGraph from '../components/ScoutingGraph.astro';
       content="Prueba de concepto de modelos de scouting para un club de la Premier League."
     />
   </head>
-  <body>
-    <main style="max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem;">
-      <h1>ScoutingGems</h1>
-      <p>Prueba de concepto para el Trabajo Final de Master.</p>
+  <body class="bg-slate-900 min-h-screen py-10 px-4">
+    <main class="max-w-7xl mx-auto space-y-8">
+      <header class="text-center">
+        <h1 class="text-3xl font-bold text-white">ScoutingGems</h1>
+        <p class="text-slate-400 mt-1">
+          Prueba de concepto para el Trabajo Final de Master.
+        </p>
+      </header>
       <ScoutingGraph />
+      <PlayerTable />
+      <PlayerCompare />
+      <SquadInput />
     </main>
   </body>
 </html>
