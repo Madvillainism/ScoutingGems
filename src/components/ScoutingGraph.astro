@@ -99,6 +99,12 @@ const roles = (graphData.meta?.roles ??
 
       <div id="graph-legend" class="absolute bottom-3 left-3 flex flex-wrap gap-3 max-w-[85%] bg-slate-950/85 backdrop-blur px-3 py-2 rounded-lg border border-slate-800 text-xs">
       </div>
+
+      <div
+        id="cy-tooltip"
+        class="hidden pointer-events-none absolute z-10 max-w-[240px] bg-slate-900 text-slate-100 border border-slate-700 shadow-xl rounded-lg px-2.5 py-1.5 text-[11px] leading-snug"
+      >
+      </div>
     </div>
 
     <!-- Panel Lateral: Radar Comparativo + Vecinos -->
@@ -161,8 +167,8 @@ const roles = (graphData.meta?.roles ??
 
         <!-- Lista de Vecinos Interactiva -->
         <div class="mt-4">
-          <h4 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">
-            Recomendaciones k-NN (clic para comparar en radar)
+          <h4 id="neighbors-title" class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">
+            Recomendaciones k-NN · coseno (clic para comparar en radar)
           </h4>
           <ul
             id="p-neighbors"
@@ -463,6 +469,13 @@ const roles = (graphData.meta?.roles ??
       })
       .selector("node:selected")
       .style({ width: 19 * screenScale, height: 19 * screenScale })
+      .selector("node.hovered")
+      .style({
+        width: 19 * screenScale,
+        height: 19 * screenScale,
+        "border-width": 2.5 * screenScale,
+        "border-color": "#f59e0b",
+      })
       .update();
   }
   applyScreenSizes();
@@ -636,11 +649,9 @@ const roles = (graphData.meta?.roles ??
   function applyView(view: string) {
     if (view === currentView) return;
     const token = ++transitionToken;
-    restorePositions(false);
-    cy.elements().removeClass("highlighted dimmed selected");
-    cy.nodes().removeClass("labeled");
-    activeNodeId = null;
     currentView = view;
+    clearSelection(false);
+    updateViewLabels();
 
     cy.style()
       .selector("edge")
@@ -696,6 +707,39 @@ const roles = (graphData.meta?.roles ??
   renderLegend();
   updateMetrics();
 
+  function updateViewLabels() {
+    const title = document.getElementById("neighbors-title")!;
+    title.textContent =
+      currentView === "umap"
+        ? "Vecinos en proyección UMAP (clic para comparar en radar)"
+        : "Recomendaciones k-NN · coseno (clic para comparar en radar)";
+    document.getElementById("p-neighbors")!.dataset.view = currentView;
+  }
+  updateViewLabels();
+
+  function clearSelection(animateRestore = true) {
+    cy.elements().unselect();
+    cy.elements().removeClass("highlighted dimmed");
+    cy.nodes().removeClass("labeled hovered");
+    activeNodeId = null;
+    activePrimaryData = null;
+    activeCandidateData = null;
+    document.getElementById("cy-tooltip")!.classList.add("hidden");
+    document.getElementById("p-name")!.textContent = "Selecciona un jugador";
+    document.getElementById("p-meta")!.textContent = "Haz clic sobre un nodo del grafo";
+    const clusterEl = document.getElementById("p-cluster")!;
+    clusterEl.textContent = "";
+    clusterEl.classList.add("hidden");
+    document.getElementById("p-mins-badge")!.classList.add("hidden");
+    document.getElementById("radar-legend")!.classList.add("hidden");
+    document.getElementById("p-neighbors")!.innerHTML =
+      '<li class="text-slate-500 italic">Sin jugador seleccionado.</li>';
+    document.getElementById("radar-svg")!.innerHTML =
+      '<text x="160" y="135" text-anchor="middle" fill="#64748b" font-size="12">Esperando selección de nodo...</text>';
+    restorePositions(animateRestore);
+    applyFilters();
+  }
+
   cy.on("tap", "node", (evt) => {
     try {
     const node = evt.target;
@@ -710,7 +754,10 @@ const roles = (graphData.meta?.roles ??
 
     cy.elements().removeClass("highlighted dimmed");
     cy.nodes().not(node.closedNeighborhood()).addClass("dimmed");
-    node.connectedEdges().addClass("highlighted");
+    const activeEdges = node
+      .connectedEdges()
+      .filter((e: any) => e.visible() && e.data("view") === currentView);
+    activeEdges.addClass("highlighted");
     // Ocultar todas las aristas que no tocan el nodo seleccionado.
     applyFilters();
 
@@ -724,15 +771,23 @@ const roles = (graphData.meta?.roles ??
     badge.textContent = `${d.minutes} min`;
     badge.classList.remove("hidden");
 
-    const edges = node
-      .connectedEdges()
-      .toArray()
-      .sort((a: any, b: any) => b.data("weight") - a.data("weight"));
-    const neighborsData = edges.map((edge: any) => {
-      const other =
-        edge.source().id() === node.id() ? edge.target() : edge.source();
-      return { nodeData: other.data(), weight: edge.data("weight") };
-    });
+    // Solo aristas de la vista activa y visibles: en UMAP conviven los enlaces
+    // coseno y los UMAP, y sin este filtro un mismo jugador aparece dos veces.
+    const edges = activeEdges.toArray().sort(
+      (a: any, b: any) => b.data("weight") - a.data("weight"),
+    );
+    const seenNeighbors = new Set<string>();
+    const neighborsData = edges
+      .map((edge: any) => {
+        const other =
+          edge.source().id() === node.id() ? edge.target() : edge.source();
+        return { nodeData: other.data(), weight: edge.data("weight") };
+      })
+      .filter((item: any) => {
+        if (seenNeighbors.has(String(item.nodeData.id))) return false;
+        seenNeighbors.add(String(item.nodeData.id));
+        return true;
+      });
 
     const topCandidate =
       neighborsData.length > 0 ? neighborsData[0].nodeData : null;
@@ -773,7 +828,7 @@ const roles = (graphData.meta?.roles ??
               <strong class="text-slate-200">${item.nodeData.name}</strong>
               <span class="text-slate-500 text-[11px]">(${item.nodeData.team})</span>
             </span>
-            <span class="font-mono text-[#F77F00] font-semibold shrink-0">${pct}%</span>
+            <span class="font-mono text-[#F77F00] font-semibold shrink-0">${pct}% <span class="text-[9px] text-slate-500">${currentView === "umap" ? "UMAP" : "cos"}</span></span>
           </li>
         `;
       })
@@ -806,16 +861,32 @@ const roles = (graphData.meta?.roles ??
 
   cy.on("tap", (evt) => {
     if (evt.target === cy) {
-      cy.elements().removeClass("highlighted dimmed");
-      cy.nodes().removeClass("labeled");
-      activeNodeId = null;
-      restorePositions(true);
-      applyFilters();
+      clearSelection();
     }
   });
 
-  cy.on("mouseover", "node", (evt) => evt.target.addClass("labeled"));
+  // Hover fugaz: tooltip con la ficha del jugador + realce temporal del nodo.
+  const tooltip = document.getElementById("cy-tooltip")!;
+  const cyContainer = document.getElementById("cy")!;
+
+  function showTooltip(node: any) {
+    node.addClass("labeled hovered");
+    tooltip.innerHTML =
+      `<strong class="text-[#95BFE5]">${node.data("name")}</strong><br>` +
+      `<span class="text-slate-400">${node.data("role")} · ${String(node.data("cluster_label") ?? "").split(" · ").pop()}</span><br>` +
+      `<span class="text-slate-500">${node.data("team")}</span>`;
+    const p = node.renderedPosition();
+    const bounds = cyContainer.getBoundingClientRect();
+    tooltip.style.left = `${Math.max(4, Math.min(p.x + 16, bounds.width - 250))}px`;
+    tooltip.style.top = `${Math.max(4, Math.min(p.y + 16, bounds.height - 72))}px`;
+    tooltip.classList.remove("hidden");
+  }
+
+  cy.on("mouseover", "node", (evt) => showTooltip(evt.target));
+  cy.on("mousemove", "node", (evt) => showTooltip(evt.target));
   cy.on("mouseout", "node", (evt) => {
+    evt.target.removeClass("hovered");
+    tooltip.classList.add("hidden");
     if (!activeNodeId) {
       evt.target.removeClass("labeled");
       return;
@@ -858,11 +929,7 @@ const roles = (graphData.meta?.roles ??
   simSlider.addEventListener("input", applyFilters);
 
   document.getElementById("reset-btn")!.addEventListener("click", () => {
-    cy.elements().removeClass("highlighted dimmed");
-    cy.nodes().removeClass("labeled");
-    activeNodeId = null;
-    restorePositions(true);
-    applyFilters();
+    clearSelection();
     cy.fit(undefined, 45);
     cy.center();
   });
