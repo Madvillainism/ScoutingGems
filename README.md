@@ -18,6 +18,14 @@ Prueba de concepto para el **Trabajo Final de Master**: modelos de scouting para
 | `npm run preview` | Previsualiza el build |
 | `npm run check` | Comprueba tipos |
 
+## Pipeline de datos
+
+`pipeline/` contiene el flujo completo (StatsBomb → features → grafo k-NN → JSON)
+y escribe directamente `src/data/scouting_graph_data.json`. Ver `pipeline/README.md`.
+
 ## Componentes
 
-- `src/components/ScoutingGraph.astro`: grafo de scouting con Cytoscape.js. Acepta `title`, `elements` y `height`.
+- `src/components/ScoutingGraph.astro`: grafo Cytoscape.js, radar por macro-rol y filtros.
+- `src/components/PlayerTable.astro`: tabla ordenable/filtrable con las 8 métricas.
+- `src/components/PlayerCompare.astro`: comparador libre entre jugadores.
+- `src/components/SquadInput.astro`: plantilla controlada persistida en `localStorage`.

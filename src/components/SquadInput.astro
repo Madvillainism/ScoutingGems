@@ -1,7 +1,9 @@
 ---
-import graphData from "../../data/scouting_graph_data.json";
+import graphData from "../data/scouting_graph_data.json";
 
 const nodes = graphData.nodes as any[];
+const roles = (graphData.meta?.roles ??
+  [...new Set(nodes.map((n) => n.role).filter(Boolean))]) as string[];
 ---
 
 <section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
@@ -12,7 +14,7 @@ const nodes = graphData.nodes as any[];
     <h2 class="text-2xl font-bold text-white mt-1">Introducir jugador de plantilla</h2>
     <p class="text-sm text-slate-400">
       Añade un jugador de tu equipo y compáralo contra los {nodes.length} jugadores del grafo.
-      La plantilla se guarda en el navegador (localStorage).
+      El macro-rol elige los rangos del radar; la plantilla se guarda en el navegador (localStorage).
     </p>
   </div>
 
@@ -26,12 +28,9 @@ const nodes = graphData.nodes as any[];
       <input id="sq-team" required type="text" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" placeholder="Ej. Aston Villa" />
     </div>
     <div>
-      <label class="text-xs text-slate-400" for="sq-pos">Posición</label>
-      <select id="sq-pos" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]">
-        <option>Right Back</option>
-        <option>Left Back</option>
-        <option>Right Wing Back</option>
-        <option>Left Wing Back</option>
+      <label class="text-xs text-slate-400" for="sq-role">Macro-rol</label>
+      <select id="sq-role" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]">
+        {roles.map((role) => <option value={role}>{role}</option>)}
       </select>
     </div>
 
@@ -60,8 +59,16 @@ const nodes = graphData.nodes as any[];
       <input id="sq-key" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
     </div>
     <div>
+      <label class="text-xs text-slate-400" for="sq-carries">Conducciones/90</label>
+      <input id="sq-carries" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
+    </div>
+    <div>
       <label class="text-xs text-slate-400" for="sq-def">Acc. Def/90</label>
       <input id="sq-def" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
+    </div>
+    <div>
+      <label class="text-xs text-slate-400" for="sq-shots">Tiros/90</label>
+      <input id="sq-shots" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
     </div>
 
     <div class="md:col-span-4 flex flex-wrap items-center gap-3 mt-2">
@@ -94,21 +101,18 @@ const nodes = graphData.nodes as any[];
 ></script>
 
 <script>
-  import { computeBounds, normalize, cosineSimilarity, topNeighbors } from "../scripts/scouting-utils";
+  import {
+    AXES,
+    boundsForRole,
+    normalize,
+    cosineSimilarity,
+    topNeighbors,
+  } from "../scripts/scouting-utils";
 
   const rawData = JSON.parse(document.getElementById("sq-json")!.textContent!);
   const nodes = rawData.nodes as any[];
   const links = rawData.links as any[];
-  const bounds = computeBounds(nodes);
-
-  const axes = [
-    { key: "pass_acc", label: "Prec. Pase %" },
-    { key: "passes_p90", label: "Pases/90" },
-    { key: "prog_passes_p90", label: "Pases Prog/90" },
-    { key: "crosses_p90", label: "Centros/90" },
-    { key: "key_passes_p90", label: "Pases Clave/90" },
-    { key: "def_actions_p90", label: "Acc. Def/90" },
-  ];
+  const axes = rawData.meta?.axes ?? AXES;
 
   const STORAGE_KEY = "scouting-squad";
   const form = document.getElementById("squad-form") as HTMLFormElement;
@@ -132,32 +136,33 @@ const nodes = graphData.nodes as any[];
   }
 
   function renderRadar(p1: any, p2: any | null) {
+    const bounds = boundsForRole(rawData, p1?.role ?? p2?.role);
     const cx = 160, cy = 135, maxR = 86, levels = 4, total = axes.length;
     const getCoords = (i: number, r: number) => {
       const a = (Math.PI * 2 * i) / total - Math.PI / 2;
       return { x: cx + maxR * r * Math.cos(a), y: cy + maxR * r * Math.sin(a) };
     };
-    const norm = (val: number, key: string) => normalize(val, key, bounds);
+    const norm = (val: number, key: string) => normalize(Number(val ?? 0), key, bounds);
     let html = "";
     for (let l = 1; l <= levels; l++) {
       const r = l / levels;
-      const pts = axes.map((_, i) => { const p = getCoords(i, r); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(" ");
+      const pts = axes.map((_: any, i: number) => { const p = getCoords(i, r); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(" ");
       html += `<polygon points="${pts}" fill="none" stroke="#1e293b" stroke-width="1" />`;
     }
-    axes.forEach((ax, i) => {
+    axes.forEach((ax: any, i: number) => {
       const end = getCoords(i, 1);
       const lab = getCoords(i, 1.24);
       html += `<line x1="${cx}" y1="${cy}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}" stroke="#1e293b" stroke-width="1" />`;
       let anchor = "middle";
       if (lab.x < cx - 15) anchor = "end";
       if (lab.x > cx + 15) anchor = "start";
-      html += `<text x="${lab.x.toFixed(1)}" y="${lab.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9.5" font-weight="500">${ax.label}</text>`;
+      html += `<text x="${lab.x.toFixed(1)}" y="${lab.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9" font-weight="500">${ax.label}</text>`;
     });
     if (p2) {
-      const pts = axes.map((ax, i) => { const p = getCoords(i, norm(p2[ax.key], ax.key)); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(" ");
+      const pts = axes.map((ax: any, i: number) => { const p = getCoords(i, norm(p2[ax.key], ax.key)); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(" ");
       html += `<polygon points="${pts}" fill="rgba(149,191,229,0.25)" stroke="#95BFE5" stroke-width="2" />`;
     }
-    const pts1 = axes.map((ax, i) => { const p = getCoords(i, norm(p1[ax.key], ax.key)); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(" ");
+    const pts1 = axes.map((ax: any, i: number) => { const p = getCoords(i, norm(p1[ax.key], ax.key)); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(" ");
     html += `<polygon points="${pts1}" fill="rgba(247,127,0,0.28)" stroke="#F77F00" stroke-width="2.2" />`;
     radarSvg.innerHTML = html;
   }
@@ -170,7 +175,8 @@ const nodes = graphData.nodes as any[];
     }
     listEl.innerHTML = squad
       .map((player: any, idx: number) => {
-        const neighbors = topNeighbors(player, nodes, bounds, 5);
+        const bounds = boundsForRole(rawData, player.role);
+        const neighbors = topNeighbors(player, nodes, bounds, 5, player.role);
         const rows = neighbors
           .map((n: any, i: number) => {
             const w = links.find((e: any) => (Number(e.source) === player.id && Number(e.target) === n.node.id) || (Number(e.target) === player.id && Number(e.source) === n.node.id));
@@ -193,7 +199,7 @@ const nodes = graphData.nodes as any[];
             <div class="flex items-start justify-between gap-3 mb-3">
               <div>
                 <h3 class="text-lg font-bold text-white">${player.name}</h3>
-                <p class="text-xs text-slate-400">${player.team} · ${player.position} · ${player.minutes} min</p>
+                <p class="text-xs text-slate-400">${player.team} · ${player.role ?? "-"} · ${player.minutes} min</p>
               </div>
               <button class="remove-btn text-xs bg-red-900/40 hover:bg-red-800/60 text-red-300 px-2.5 py-1 rounded" data-remove-idx="${idx}">Eliminar</button>
             </div>
@@ -216,7 +222,6 @@ const nodes = graphData.nodes as any[];
       })
       .join("");
 
-    // wire compare buttons
     listEl.querySelectorAll(".cmp-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const sqIdx = Number((btn as HTMLElement).dataset.squadIdx);
@@ -225,10 +230,11 @@ const nodes = graphData.nodes as any[];
         const player = squad[sqIdx];
         const node = nodes.find((n: any) => n.id === nodeId);
         if (!player || !node) return;
+        const bounds = boundsForRole(rawData, player.role ?? node.role);
         radarTitle.textContent = `${player.name} vs ${node.name}`;
         radarResult.innerHTML = `
           <p><strong class="text-white">${player.name}</strong> (${player.team}) vs <strong class="text-white">${node.name}</strong> (${node.team})</p>
-          <p>Similitud coseno: <span class="font-mono text-[#F77F00] font-semibold">${(cosineSimilarity(player, node, bounds) * 100).toFixed(1)}%</span></p>
+          <p>Similitud coseno (${axes.length} ejes, bounds de ${player.role ?? node.role}): <span class="font-mono text-[#F77F00] font-semibold">${(cosineSimilarity(player, node, bounds) * 100).toFixed(1)}%</span></p>
           <p class="text-slate-400 text-xs">El jugador introducido no está en el grafo; solo se compara por radar.</p>
         `;
         radarWrap.classList.remove("hidden");
@@ -237,7 +243,6 @@ const nodes = graphData.nodes as any[];
       });
     });
 
-    // wire remove buttons
     listEl.querySelectorAll(".remove-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number((btn as HTMLElement).dataset.removeIdx);
@@ -251,18 +256,23 @@ const nodes = graphData.nodes as any[];
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
+    const val = (id: string) => Number((document.getElementById(id) as HTMLInputElement).value);
+    const role = (document.getElementById("sq-role") as HTMLSelectElement).value;
     const player = {
       id: Date.now(),
       name: (document.getElementById("sq-name") as HTMLInputElement).value.trim(),
       team: (document.getElementById("sq-team") as HTMLInputElement).value.trim(),
-      position: (document.getElementById("sq-pos") as HTMLSelectElement).value,
-      minutes: Number((document.getElementById("sq-mins") as HTMLInputElement).value),
-      pass_acc: Number((document.getElementById("sq-passacc") as HTMLInputElement).value),
-      passes_p90: Number((document.getElementById("sq-passes") as HTMLInputElement).value),
-      prog_passes_p90: Number((document.getElementById("sq-prog") as HTMLInputElement).value),
-      crosses_p90: Number((document.getElementById("sq-cross") as HTMLInputElement).value),
-      key_passes_p90: Number((document.getElementById("sq-key") as HTMLInputElement).value),
-      def_actions_p90: Number((document.getElementById("sq-def") as HTMLInputElement).value),
+      role,
+      position: role,
+      minutes: val("sq-mins"),
+      pass_acc: val("sq-passacc"),
+      passes_p90: val("sq-passes"),
+      prog_passes_p90: val("sq-prog"),
+      crosses_p90: val("sq-cross"),
+      key_passes_p90: val("sq-key"),
+      carries_p90: val("sq-carries"),
+      def_actions_p90: val("sq-def"),
+      shots_p90: val("sq-shots"),
     };
     const squad = loadSquad();
     squad.push(player);

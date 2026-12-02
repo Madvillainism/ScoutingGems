@@ -1,5 +1,9 @@
 ---
-import graphData from "../../data/scouting_graph_data.json";
+import graphData from "../data/scouting_graph_data.json";
+
+const roles = (graphData.meta?.roles ??
+  [...new Set(graphData.nodes.map((n) => n.role).filter(Boolean))]) as string[];
+const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>;
 ---
 
 <section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
@@ -23,11 +27,8 @@ import graphData from "../../data/scouting_graph_data.json";
         id="pos-filter"
         class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]"
       >
-        <option value="ALL">Todas las posiciones</option>
-        <option value="Right Back">Right Back</option>
-        <option value="Left Back">Left Back</option>
-        <option value="Right Wing Back">Right Wing Back</option>
-        <option value="Left Wing Back">Left Wing Back</option>
+        <option value="ALL">Todos los macro-roles</option>
+        {roles.map((role) => <option value={role}>{role}</option>)}
       </select>
 
       <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5">
@@ -64,18 +65,12 @@ import graphData from "../../data/scouting_graph_data.json";
       <div id="cy" class="w-full h-full"></div>
 
       <div class="absolute bottom-3 left-3 flex flex-wrap gap-3 bg-slate-950/85 backdrop-blur px-3 py-2 rounded-lg border border-slate-800 text-xs">
-        <span class="flex items-center gap-1.5">
-          <i class="w-2.5 h-2.5 rounded-full bg-[#670E36]"></i> Right Back
-        </span>
-        <span class="flex items-center gap-1.5">
-          <i class="w-2.5 h-2.5 rounded-full bg-[#95BFE5]"></i> Left Back
-        </span>
-        <span class="flex items-center gap-1.5">
-          <i class="w-2.5 h-2.5 rounded-full bg-[#F77F00]"></i> Right Wing Back
-        </span>
-        <span class="flex items-center gap-1.5">
-          <i class="w-2.5 h-2.5 rounded-full bg-[#C8102E]"></i> Left Wing Back
-        </span>
+        {roles.map((role) => (
+          <span class="flex items-center gap-1.5">
+            <i class="w-2.5 h-2.5 rounded-full" style={`background-color:${roleColors[role] ?? "#64748b"}`}></i>
+            {role}
+          </span>
+        ))}
       </div>
     </div>
 
@@ -152,7 +147,7 @@ import graphData from "../../data/scouting_graph_data.json";
 
       <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] text-slate-500 flex justify-between">
         <span>StatsBomb Open Data</span>
-        <span>Normalizado por 90 min</span>
+        <span>Normalizado intra-rol · por 90 min</span>
       </div>
     </aside>
   </div>
@@ -166,36 +161,23 @@ import graphData from "../../data/scouting_graph_data.json";
 
 <script>
   import cytoscape from "cytoscape";
+  import {
+    AXES as radarAxes,
+    boundsForRole,
+    normalize as normalizeValue,
+    roleColor,
+  } from "../scripts/scouting-utils";
 
   const rawData = JSON.parse(
     document.getElementById("scouting-json")!.textContent!,
   );
 
-  const posColors: Record<string, string> = {
-    "Right Back": "#670E36",
-    "Left Back": "#95BFE5",
-    "Right Wing Back": "#F77F00",
-    "Left Wing Back": "#C8102E",
-  };
-
-  const radarAxes = [
-    { key: "pass_acc", label: "Prec. Pase %" },
-    { key: "passes_p90", label: "Pases/90" },
-    { key: "prog_passes_p90", label: "Pases Prog/90" },
-    { key: "crosses_p90", label: "Centros/90" },
-    { key: "key_passes_p90", label: "Pases Clave/90" },
-    { key: "def_actions_p90", label: "Acc. Def/90" },
-  ];
-
-  // Rangos min/max por eje, derivados de los datos reales (el JSON no los incluye).
-  const bounds: Record<string, { min: number; max: number }> = {};
-  for (const axis of radarAxes) {
-    const vals = rawData.nodes.map((n: any) => Number(n[axis.key]));
-    bounds[axis.key] = { min: Math.min(...vals), max: Math.max(...vals) };
-  }
+  // Rangos del macro-rol del jugador objetivo (se recalculan en cada comparativa).
+  let bounds = boundsForRole(rawData);
 
   // Función generadora del Radar Comparativo en SVG puro
   function renderRadarChart(p1: any, p2: any | null) {
+    bounds = boundsForRole(rawData, p1?.role);
     const svg = document.getElementById("radar-svg")!;
     const cx = 160;
     const cy = 135;
@@ -211,12 +193,7 @@ import graphData from "../../data/scouting_graph_data.json";
       };
     };
 
-    const normalize = (val: number, key: string) => {
-      const min = bounds[key]?.min ?? 0;
-      const max = bounds[key]?.max ?? 1;
-      if (max === min) return 0.5;
-      return Math.max(0.08, Math.min(1, (val - min) / (max - min)));
-    };
+    const normalize = (val: number, key: string) => normalizeValue(val, key, bounds);
 
     let svgHtml = "";
 
@@ -278,7 +255,7 @@ import graphData from "../../data/scouting_graph_data.json";
         ...n,
         id: String(n.id),
         label: n.name.split(" ").slice(-1)[0],
-        color: posColors[n.position] || "#64748b",
+        color: roleColor(rawData, n.role),
       },
       position: { x: n.x * 450, y: n.y * 450 },
     })),
@@ -363,7 +340,7 @@ import graphData from "../../data/scouting_graph_data.json";
 
     document.getElementById("p-name")!.textContent = d.name;
     document.getElementById("p-meta")!.textContent =
-      `${d.position} · ${d.team}`;
+      `${d.role ?? "?"} · ${d.position} · ${d.team}`;
     const badge = document.getElementById("p-mins-badge")!;
     badge.textContent = `${d.minutes} min`;
     badge.classList.remove("hidden");
@@ -463,7 +440,7 @@ import graphData from "../../data/scouting_graph_data.json";
 
     cy.nodes().forEach((n) => {
       const matchPos =
-        selectedPos === "ALL" || n.data("position") === selectedPos;
+        selectedPos === "ALL" || n.data("role") === selectedPos;
       n.style("display", matchPos ? "element" : "none");
     });
 

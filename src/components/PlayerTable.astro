@@ -1,7 +1,10 @@
 ---
-import graphData from "../../data/scouting_graph_data.json";
+import graphData from "../data/scouting_graph_data.json";
 
 const nodes = graphData.nodes as any[];
+const roles = (graphData.meta?.roles ??
+  [...new Set(nodes.map((n) => n.role).filter(Boolean))]) as string[];
+const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
 ---
 
 <section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
@@ -12,19 +15,22 @@ const nodes = graphData.nodes as any[];
       </span>
       <h2 class="text-2xl font-bold text-white mt-1">Jugadores del grafo</h2>
       <p class="text-sm text-slate-400">
-        {nodes.length} nodos del dataset. Clic en una columna para ordenar.
+        {nodes.length} jugadores · {roles.length} macro-roles. Clic en una columna para ordenar.
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-3">
+      <select
+        id="table-role-filter"
+        class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]"
+      >
+        <option value="ALL">Todos los macro-roles</option>
+        {roles.map((role) => <option value={role}>{role}</option>)}
+      </select>
       <select
         id="table-pos-filter"
         class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]"
       >
         <option value="ALL">Todas las posiciones</option>
-        <option value="Right Back">Right Back</option>
-        <option value="Left Back">Left Back</option>
-        <option value="Right Wing Back">Right Wing Back</option>
-        <option value="Left Wing Back">Left Wing Back</option>
       </select>
       <input
         id="table-search"
@@ -41,14 +47,12 @@ const nodes = graphData.nodes as any[];
         <tr>
           <th class="px-3 py-2 cursor-pointer select-none" data-sort="name">Jugador</th>
           <th class="px-3 py-2 cursor-pointer select-none" data-sort="team">Equipo</th>
+          <th class="px-3 py-2 cursor-pointer select-none" data-sort="role">Macro-rol</th>
           <th class="px-3 py-2 cursor-pointer select-none" data-sort="position">Posición</th>
           <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="minutes">Min</th>
-          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="pass_acc">Prec. Pase %</th>
-          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="passes_p90">Pases/90</th>
-          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="prog_passes_p90">Pases Prog/90</th>
-          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="crosses_p90">Centros/90</th>
-          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="key_passes_p90">Pases Clave/90</th>
-          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="def_actions_p90">Acc. Def/90</th>
+          {axes.map((axis) => (
+            <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort={axis.key}>{axis.label}</th>
+          ))}
         </tr>
       </thead>
       <tbody id="table-body" class="divide-y divide-slate-800"></tbody>
@@ -66,27 +70,47 @@ const nodes = graphData.nodes as any[];
 <script>
   const rawData = JSON.parse(document.getElementById("table-json")!.textContent!);
   const nodes = rawData.nodes;
+  const axes = rawData.meta?.axes ?? [];
 
   const tbody = document.getElementById("table-body")!;
   const countEl = document.getElementById("table-count")!;
   const searchInput = document.getElementById("table-search") as HTMLInputElement;
+  const roleFilter = document.getElementById("table-role-filter") as HTMLSelectElement;
   const posFilter = document.getElementById("table-pos-filter") as HTMLSelectElement;
 
   let sortKey = "name";
   let sortDir = 1;
 
+  function updatePositions() {
+    const role = roleFilter.value;
+    const positions = [...new Set(
+      nodes
+        .filter((n: any) => role === "ALL" || n.role === role)
+        .map((n: any) => n.position)
+        .filter(Boolean),
+    )].sort();
+    posFilter.innerHTML =
+      '<option value="ALL">Todas las posiciones</option>' +
+      positions.map((p) => `<option value="${p}">${p}</option>`).join("");
+    if (!positions.includes(posFilter.value)) posFilter.value = "ALL";
+  }
+
   function render() {
     const q = searchInput.value.toLowerCase().trim();
+    const role = roleFilter.value;
     const pos = posFilter.value;
     const filtered = nodes.filter((n: any) => {
+      const matchRole = role === "ALL" || n.role === role;
       const matchPos = pos === "ALL" || n.position === pos;
       const matchQ = !q || n.name.toLowerCase().includes(q) || n.team.toLowerCase().includes(q);
-      return matchPos && matchQ;
+      return matchRole && matchPos && matchQ;
     });
     const sorted = [...filtered].sort((a: any, b: any) => {
-      const va = a[sortKey];
-      const vb = b[sortKey];
-      if (typeof va === "string") return va.localeCompare(vb) * sortDir;
+      const va = a[sortKey] ?? "";
+      const vb = b[sortKey] ?? "";
+      if (typeof va === "string" || typeof vb === "string") {
+        return String(va).localeCompare(String(vb)) * sortDir;
+      }
       return (va - vb) * sortDir;
     });
 
@@ -96,14 +120,10 @@ const nodes = graphData.nodes as any[];
         <tr class="hover:bg-slate-900/60">
           <td class="px-3 py-2 font-medium text-slate-200">${n.name}</td>
           <td class="px-3 py-2 text-slate-400">${n.team}</td>
-          <td class="px-3 py-2 text-slate-300">${n.position}</td>
+          <td class="px-3 py-2 text-slate-300">${n.role ?? "-"}</td>
+          <td class="px-3 py-2 text-slate-400">${n.position}</td>
           <td class="px-3 py-2 text-right font-mono">${n.minutes}</td>
-          <td class="px-3 py-2 text-right font-mono">${n.pass_acc}</td>
-          <td class="px-3 py-2 text-right font-mono">${n.passes_p90}</td>
-          <td class="px-3 py-2 text-right font-mono">${n.prog_passes_p90}</td>
-          <td class="px-3 py-2 text-right font-mono">${n.crosses_p90}</td>
-          <td class="px-3 py-2 text-right font-mono">${n.key_passes_p90}</td>
-          <td class="px-3 py-2 text-right font-mono">${n.def_actions_p90}</td>
+          ${axes.map((ax: any) => `<td class="px-3 py-2 text-right font-mono">${n[ax.key]}</td>`).join("")}
         </tr>`
       )
       .join("");
@@ -123,6 +143,8 @@ const nodes = graphData.nodes as any[];
   });
 
   searchInput.addEventListener("input", render);
+  roleFilter.addEventListener("change", () => { updatePositions(); render(); });
   posFilter.addEventListener("change", render);
+  updatePositions();
   render();
 </script>
