@@ -22,10 +22,14 @@ from datetime import datetime, timezone
 from multiprocessing import Pool
 from pathlib import Path
 
+import colorsys
 import networkx as nx
 import numpy as np
 import pandas as pd
-from sklearn.metrics.pairwise import cosine_similarity
+import umap
+from sklearn.cluster import KMeans
+from sklearn.metrics import calinski_harabasz_score, silhouette_score
+from sklearn.metrics.pairwise import cosine_similarity, pairwise_distances
 from sklearn.preprocessing import StandardScaler
 from statsbombpy import sb
 
@@ -44,6 +48,13 @@ SIM_THRESHOLD = 0.45  # similitud minima para crear arista
 
 W_STATS = 0.55  # peso de los indicadores estadisticos
 W_PATTERNS = 0.45  # peso de las firmas espaciales de pase (4x3)
+
+# Fase 2: reduccion de dimensionalidad y clustering de sub-roles
+UMAP_NEIGHBORS = 10
+UMAP_MIN_DIST = 0.15
+UMAP_METRIC = "cosine"
+CLUSTERS_PER_ROLE = 3
+UMAP_K_NEIGHBORS = 3
 
 RANDOM_SEED = 42
 
@@ -405,6 +416,152 @@ def similarity_matrix(profiles: pd.DataFrame, features: np.ndarray) -> np.ndarra
     return np.where(mask, sim, 0.0)
 
 
+# ---------------------------------------------------------------------------
+# 3b. FASE 2: UMAP + CLUSTERING DE SUB-ROLES
+# ---------------------------------------------------------------------------
+AXIS_PHRASES = {
+    "pass_acc": "Precisión de pase",
+    "passes_p90": "Volumen de pase",
+    "prog_passes_p90": "Progresión",
+    "crosses_p90": "Centros",
+    "key_passes_p90": "Pases clave",
+    "carries_p90": "Conducciones",
+    "def_actions_p90": "Acción defensiva",
+    "shots_p90": "Remate",
+    "clearances_p90": "Despejes",
+    "interceptions_p90": "Intercepciones",
+}
+
+CLUSTER_PALETTE = ["#670E36", "#95BFE5", "#F77F00", "#C8102E", "#38BDF8"]
+
+
+def cluster_color(index: int) -> str:
+    """Paleta diferenciada: primero Aston Villa, luego distribucion aurea."""
+    if index < len(CLUSTER_PALETTE):
+        return CLUSTER_PALETTE[index]
+    hue = (index * 0.618033988749895) % 1.0
+    r, g, b = colorsys.hsv_to_rgb(hue, 0.62, 0.72)
+    return "#{:02X}{:02X}{:02X}".format(int(r * 255), int(g * 255), int(b * 255))
+
+
+def purity_at_k(sim: np.ndarray, labels: np.ndarray, k: int = 5) -> float:
+    """Fraccion media de vecinos Top-K que comparten la etiqueta del nodo."""
+    scores = []
+    for i in range(len(labels)):
+        order = np.argsort(sim[i])[::-1]
+        neighbors = [j for j in order if j != i][:k]
+        if neighbors:
+            scores.append(float(np.mean(labels[neighbors] == labels[i])))
+    return round(float(np.mean(scores)), 4) if scores else 0.0
+
+
+def cluster_subroles(profiles: pd.DataFrame, features: np.ndarray) -> tuple[np.ndarray, list[dict]]:
+    """KMeans intra-rol y etiquetas automaticas desde los centroides."""
+    labels = np.full(len(profiles), -1, dtype=int)
+    cluster_meta: list[dict] = []
+    next_id = 0
+    for role in MACRO_ROLES:
+        idx = profiles.index[profiles["role"] == role].tolist()
+        if not idx:
+            continue
+        k = min(CLUSTERS_PER_ROLE, max(1, len(idx) // 12))
+        if k == 1:
+            local = np.zeros(len(idx), dtype=int)
+        else:
+            local = KMeans(n_clusters=k, random_state=RANDOM_SEED, n_init=10).fit_predict(
+                features[idx]
+            )
+        role_mean = profiles.loc[idx, STAT_COLS].mean()
+        role_std = profiles.loc[idx, STAT_COLS].std().replace(0, 1.0)
+        for value in sorted(set(local)):
+            members = [idx[i] for i in range(len(idx)) if local[i] == value]
+            cid = next_id
+            next_id += 1
+            labels[members] = cid
+            centroid = profiles.loc[members, STAT_COLS].mean()
+            z = ((centroid - role_mean) / role_std).abs().sort_values(ascending=False)
+            phrases = []
+            for key in z.index[:2]:
+                direction = "Alta" if centroid[key] >= role_mean[key] else "Baja"
+                phrases.append(f"{direction} {AXIS_PHRASES.get(key, key)}")
+            cluster_meta.append(
+                {
+                    "id": cid,
+                    "role": role,
+                    "label": f"{role} · {' / '.join(phrases)}",
+                    "size": len(members),
+                    "color": cluster_color(cid),
+                }
+            )
+    if (labels < 0).any():
+        raise RuntimeError("Hay jugadores sin cluster asignado.")
+    log(f"Sub-roles descubiertos: {len(cluster_meta)} en {len(MACRO_ROLES)} macro-roles")
+    return labels, cluster_meta
+
+
+def umap_projection(features: np.ndarray) -> np.ndarray:
+    """Proyeccion 2D UMAP normalizada al rango [-1, 1]."""
+    reducer = umap.UMAP(
+        n_components=2,
+        n_neighbors=UMAP_NEIGHBORS,
+        min_dist=UMAP_MIN_DIST,
+        metric=UMAP_METRIC,
+        random_state=RANDOM_SEED,
+        compatibility_layout=True,
+    )
+    coords = reducer.fit_transform(features)
+    scale = max(float(np.max(np.abs(coords[:, 0]))), float(np.max(np.abs(coords[:, 1]))), 1e-9)
+    return np.round(coords / scale, 4)
+
+
+def umap_knn_links(coords: np.ndarray, k: int = UMAP_K_NEIGHBORS) -> list[dict]:
+    """Vecinos Top-K en el espacio 2D de UMAP, sin duplicar aristas."""
+    distances = pairwise_distances(coords, metric="euclidean")
+    max_distance = float(distances.max())
+    links: list[dict] = []
+    seen: set[tuple[int, int]] = set()
+    for i in range(len(coords)):
+        added = 0
+        for j in np.argsort(distances[i]):
+            if i == j:
+                continue
+            pair = (min(i, int(j)), max(i, int(j)))
+            if pair in seen:
+                continue
+            weight = 1 - float(distances[i, j]) / max(max_distance, 1e-9)
+            links.append({"source": pair[0], "target": pair[1], "weight": round(weight, 4)})
+            seen.add(pair)
+            added += 1
+            if added >= k:
+                break
+    return links
+
+
+def analyze_models(
+    profiles: pd.DataFrame, features: np.ndarray, sim_full: np.ndarray, sim_masked: np.ndarray
+) -> dict:
+    """Ejecuta la Fase 2 y devuelve todo lo que necesita el exportador."""
+    cluster_labels, clusters = cluster_subroles(profiles, features)
+    coords = umap_projection(features)
+    umap_links = umap_knn_links(coords)
+    role_labels = profiles["role"].to_numpy()
+    metrics = {
+        "silhouette_score": round(float(silhouette_score(features, cluster_labels)), 4),
+        "calinski_harabasz": round(float(calinski_harabasz_score(features, cluster_labels)), 2),
+        "role_purity_at_5": purity_at_k(sim_masked, cluster_labels, 5),
+    }
+    cosine_purity = purity_at_k(sim_full, role_labels, 5)
+    log(f"UMAP: {len(coords)} proyecciones, {len(umap_links)} aristas · metricas={metrics}")
+    return {
+        "cluster_labels": cluster_labels,
+        "clusters": clusters,
+        "umap_coords": coords,
+        "umap_links": umap_links,
+        "metrics": metrics,
+        "cosine_purity": cosine_purity,
+    }
+
+
 def compute_bounds(profiles: pd.DataFrame) -> dict:
     """Rangos min/max de los ejes del radar por macro-rol (y global)."""
     def bounds_for(df: pd.DataFrame) -> dict:
@@ -500,17 +657,24 @@ def build_payload(
     links: list[dict],
     coords: dict[int, tuple[float, float]],
     matches_used: int,
+    analysis: dict,
 ) -> dict:
+    labels_by_id = {c["id"]: c for c in analysis["clusters"]}
+    umap_coords = analysis["umap_coords"]
     nodes = []
-    for _, row in profiles.iterrows():
+    for i, (_, row) in enumerate(profiles.iterrows()):
+        node_id = int(row["id"])
+        cluster_id = int(analysis["cluster_labels"][i])
         node = {
-            "id": int(row["id"]),
-            "x": coords[int(row["id"])][0],
-            "y": coords[int(row["id"])][1],
+            "id": node_id,
+            "x": coords[node_id][0],
+            "y": coords[node_id][1],
             "name": str(row["name"]),
             "team": str(row["team"]),
             "position": str(row["position"]),
             "role": str(row["role"]),
+            "cluster_id": cluster_id,
+            "cluster_label": labels_by_id[cluster_id]["label"],
             "minutes": int(row["minutes"]),
         }
         for axis in STAT_COLS:
@@ -529,6 +693,8 @@ def build_payload(
             "matches_used": matches_used,
             "roles": [r for r in MACRO_ROLES if (profiles["role"] == r).any()],
             "role_colors": ROLE_COLORS,
+            "cluster_colors": {str(c["id"]): c["color"] for c in analysis["clusters"]},
+            "clusters": analysis["clusters"],
             "axes": AXES,
             "role_axes": {
                 role: [
@@ -547,12 +713,41 @@ def build_payload(
         "models": {
             "cosine_baseline": {
                 "status": "active",
+                "label": "Grafo k-NN (Similitud Coseno)",
                 "description": "Coseno sobre features estandarizadas intra-rol (stats + firmas espaciales 4x3).",
                 "features": {"stats": STAT_COLS, "spatial": PATTERN_COLS},
                 "weights": {"stats": W_STATS, "patterns": W_PATTERNS},
                 "scope": "intra_role",
+                "metrics": {"role_purity_at_5": analysis["cosine_purity"]},
             },
-            "umap_clustering": {"status": "planned"},
+            "umap_clustering": {
+                "status": "active",
+                "label": "UMAP + Clustering Táctico",
+                "description": (
+                    "Proyección UMAP 2D (n_neighbors=10, min_dist=0.15, métrica coseno) sobre "
+                    "las mismas features estandarizadas intra-rol, con KMeans por macro-rol "
+                    "para descubrir sub-roles funcionales."
+                ),
+                "features": {"stats": STAT_COLS, "spatial": PATTERN_COLS},
+                "weights": {"stats": W_STATS, "patterns": W_PATTERNS},
+                "params": {
+                    "n_neighbors": UMAP_NEIGHBORS,
+                    "min_dist": UMAP_MIN_DIST,
+                    "metric": UMAP_METRIC,
+                    "clusters_per_role": CLUSTERS_PER_ROLE,
+                    "random_state": RANDOM_SEED,
+                },
+                "metrics": analysis["metrics"],
+                "clusters": analysis["clusters"],
+                "positions": {
+                    str(int(row["id"])): {
+                        "x": float(umap_coords[i][0]),
+                        "y": float(umap_coords[i][1]),
+                    }
+                    for i, (_, row) in enumerate(profiles.iterrows())
+                },
+                "links": analysis["umap_links"],
+            },
             "graphsage": {"status": "planned"},
             "lightgcn": {"status": "planned"},
         },
@@ -574,12 +769,14 @@ def main() -> None:
     if profiles.empty:
         raise RuntimeError("No hay jugadores que cumplan el filtro de minutos.")
     features = standardize_by_role(profiles)
+    sim_full = cosine_similarity(features)
     sim = similarity_matrix(profiles, features)
     graph, links = build_knn_graph(profiles, sim)
     coords = compute_layout(graph, profiles)
-    payload = build_payload(profiles, links, coords, matches_used)
+    analysis = analyze_models(profiles, features, sim_full, sim)
+    payload = build_payload(profiles, links, coords, matches_used, analysis)
     export_json(payload)
-    log("Fase 1 completada.")
+    log("Fase 2 completada.")
 
 
 if __name__ == "__main__":

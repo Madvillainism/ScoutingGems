@@ -3,7 +3,6 @@ import graphData from "../data/scouting_graph_data.json";
 
 const roles = (graphData.meta?.roles ??
   [...new Set(graphData.nodes.map((n) => n.role).filter(Boolean))]) as string[];
-const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>;
 ---
 
 <section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
@@ -23,6 +22,32 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-col gap-1">
+        <label for="view-select" class="text-[10px] uppercase tracking-wider text-slate-500">
+          Vista / Modelo
+        </label>
+        <select
+          id="view-select"
+          class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]"
+        >
+          <option value="knn">Grafo k-NN (Similitud Coseno)</option>
+          <option value="umap">Proyección UMAP + Clustering</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label for="color-select" class="text-[10px] uppercase tracking-wider text-slate-500">
+          Colorear por
+        </label>
+        <select
+          id="color-select"
+          class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]"
+        >
+          <option value="role">Posición Nominal</option>
+          <option value="cluster">Sub-Rol Táctico (Clustering)</option>
+        </select>
+      </div>
+
       <select
         id="pos-filter"
         class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]"
@@ -55,6 +80,7 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
       >
         Centrar Grafo
       </button>
+      <p id="model-metrics" class="w-full text-[11px] text-slate-400 mt-1"></p>
     </div>
   </div>
 
@@ -64,13 +90,7 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
     <div class="lg:col-span-7 relative bg-slate-900/70 rounded-xl border border-slate-800 overflow-hidden h-[760px]">
       <div id="cy" class="w-full h-full"></div>
 
-      <div class="absolute bottom-3 left-3 flex flex-wrap gap-3 bg-slate-950/85 backdrop-blur px-3 py-2 rounded-lg border border-slate-800 text-xs">
-        {roles.map((role) => (
-          <span class="flex items-center gap-1.5">
-            <i class="w-2.5 h-2.5 rounded-full" style={`background-color:${roleColors[role] ?? "#64748b"}`}></i>
-            {role}
-          </span>
-        ))}
+      <div id="graph-legend" class="absolute bottom-3 left-3 flex flex-wrap gap-3 max-w-[85%] bg-slate-950/85 backdrop-blur px-3 py-2 rounded-lg border border-slate-800 text-xs">
       </div>
     </div>
 
@@ -88,6 +108,7 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
             <p id="p-meta" class="text-xs text-slate-400 mt-0.5">
               Haz clic sobre un nodo del grafo
             </p>
+            <p id="p-cluster" class="hidden text-xs text-[#95BFE5] mt-1"></p>
           </div>
           <span
             id="p-mins-badge"
@@ -250,22 +271,40 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
     svg.innerHTML = svgHtml;
   }
 
+  let currentView = "knn";
+  let currentColor = "role";
+
+  const clusterColor = (node: any) =>
+    rawData.meta?.cluster_colors?.[String(node.cluster_id)] ?? "#64748b";
+
   const elements = [
     ...rawData.nodes.map((n: any) => ({
       data: {
         ...n,
         id: String(n.id),
         label: n.name.split(" ").slice(-1)[0],
-        color: roleColor(rawData, n.role),
+        colorRole: roleColor(rawData, n.role),
+        colorCluster: clusterColor(n),
+        displayColor: roleColor(rawData, n.role),
       },
       position: { x: n.x * 450, y: n.y * 450 },
     })),
     ...rawData.links.map((l: any, idx: number) => ({
       data: {
-        id: `e-${idx}`,
+        id: `e-knn-${idx}`,
         source: String(l.source),
         target: String(l.target),
         weight: l.weight,
+        view: "knn",
+      },
+    })),
+    ...(rawData.models?.umap_clustering?.links ?? []).map((l: any, idx: number) => ({
+      data: {
+        id: `e-umap-${idx}`,
+        source: String(l.source),
+        target: String(l.target),
+        weight: l.weight,
+        view: "umap",
       },
     })),
   ];
@@ -293,7 +332,7 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
       {
         selector: "node",
         style: {
-          "background-color": "data(color)",
+          "background-color": "data(displayColor)",
           // Con 404 nodos, enseñar todas las etiquetas a la vez es ilegible.
           label: (n: any) => (n.hasClass("labeled") ? n.data("label") : ""),
           color: "#e2e8f0",
@@ -323,6 +362,7 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
           "line-color": "#475569",
           opacity: 0.55,
           "curve-style": "bezier",
+          display: (e: any) => (e.data("view") === currentView ? "element" : "none"),
         },
       },
       {
@@ -384,25 +424,29 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
 
   // El zoom del grafo completo es pequeno (404 nodos): los tamanos se expresan
   // en pixeles de pantalla para que nodos y etiquetas sigan siendo legibles.
-  const screenScale = 1 / cy.zoom();
-  cy.style()
-    .selector("node")
-    .style({
-      width: 15 * screenScale,
-      height: 15 * screenScale,
-      "font-size": 9 * screenScale,
-      "text-margin-y": -6 * screenScale,
-    })
-    .selector("node:selected")
-    .style({ width: 19 * screenScale, height: 19 * screenScale })
-    .update();
+  function applyScreenSizes() {
+    const screenScale = 1 / cy.zoom();
+    cy.style()
+      .selector("node")
+      .style({
+        width: 15 * screenScale,
+        height: 15 * screenScale,
+        "font-size": 9 * screenScale,
+        "text-margin-y": -6 * screenScale,
+      })
+      .selector("node:selected")
+      .style({ width: 19 * screenScale, height: 19 * screenScale })
+      .update();
+  }
+  applyScreenSizes();
 
   // Posiciones "en reposo" tras el layout. Al seleccionar un nodo se separan
   // ligeramente los cercanos (incluidos sus vecinos) y se restauran al salir.
-  const basePositions = new Map<string, { x: number; y: number }>();
+  let basePositions = new Map<string, { x: number; y: number }>();
   cy.nodes().forEach((n) => {
     basePositions.set(n.id(), { ...n.position() });
   });
+  const knnPositions = new Map(basePositions);
   let separatedFor: string | null = null;
 
   function restorePositions(animate = true) {
@@ -479,6 +523,125 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
   let activePrimaryData: any = null;
   let activeNodeId: string | null = null;
 
+  // --- Selectores de vista / modelo y de coloreado -------------------------
+  const viewSelect = document.getElementById("view-select") as HTMLSelectElement;
+  const colorSelect = document.getElementById("color-select") as HTMLSelectElement;
+  const legendEl = document.getElementById("graph-legend")!;
+  const metricsEl = document.getElementById("model-metrics")!;
+  const clientRoles: string[] =
+    rawData.meta?.roles ?? [...new Set(rawData.nodes.map((n: any) => n.role))];
+
+  function renderLegend() {
+    const items =
+      currentColor === "cluster"
+        ? (rawData.meta?.clusters ?? []).map((c: any) => ({
+            label: String(c.label).split(" · ").pop() ?? c.label,
+            color: c.color,
+          }))
+        : clientRoles.map((role) => ({ label: role, color: roleColor(rawData, role) }));
+    legendEl.innerHTML = items
+      .map(
+        (item: any) => `
+          <span class="flex items-center gap-1.5 max-w-[180px]">
+            <i class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${item.color}"></i>
+            <span class="truncate">${item.label}</span>
+          </span>`,
+      )
+      .join("");
+  }
+
+  function updateMetrics() {
+    if (currentView === "umap") {
+      const m = rawData.models?.umap_clustering?.metrics ?? {};
+      metricsEl.textContent =
+        `UMAP · Silhouette ${Number(m.silhouette_score).toFixed(3)} · ` +
+        `Calinski-Harabasz ${Number(m.calinski_harabasz).toFixed(1)} · ` +
+        `Purity@5 ${(Number(m.role_purity_at_5) * 100).toFixed(1)}%`;
+    } else {
+      const m = rawData.models?.cosine_baseline?.metrics ?? {};
+      metricsEl.textContent =
+        `Coseno · Purity@5 ${(Number(m.role_purity_at_5) * 100).toFixed(1)}% · ` +
+        `k=${rawData.meta?.k_neighbors ?? 4}`;
+    }
+  }
+
+  function applyColorMode(mode: string) {
+    currentColor = mode;
+    cy.batch(() => {
+      cy.nodes().forEach((n: any) => {
+        n.data(
+          "displayColor",
+          mode === "cluster" ? clusterColor(n.data()) : n.data("colorRole"),
+        );
+      });
+    });
+    renderLegend();
+  }
+
+  let transitionToken = 0;
+  function applyView(view: string) {
+    if (view === currentView) return;
+    const token = ++transitionToken;
+    restorePositions(false);
+    cy.elements().removeClass("highlighted dimmed selected");
+    cy.nodes().removeClass("labeled");
+    activeNodeId = null;
+    currentView = view;
+
+    cy.style()
+      .selector("edge")
+      .style({
+        display: (e: any) => (e.data("view") === currentView ? "element" : "none"),
+      })
+      .update();
+
+    const umapPositions =
+      view === "umap" ? rawData.models?.umap_clustering?.positions ?? {} : null;
+    const targets = new Map<string, { x: number; y: number }>();
+    cy.nodes().forEach((n: any) => {
+      if (umapPositions) {
+        const pos = umapPositions[n.id()];
+        if (pos) {
+          targets.set(n.id(), { x: Number(pos.x) * 450, y: Number(pos.y) * 450 });
+        }
+      } else {
+        // Las posiciones k-NN ya estan en unidades del modelo (no normalizadas).
+        const pos = knnPositions.get(n.id());
+        if (pos) targets.set(n.id(), { ...pos });
+      }
+    });
+    if (!targets.size) return;
+
+    cy.nodes().stop();
+    targets.forEach((pos, id) => {
+      cy.getElementById(id).animate(
+        { position: pos },
+        { duration: 500, easing: "ease-out-cubic" },
+      );
+    });
+    updateMetrics();
+
+    // El fit debe hacerse sobre las posiciones finales: un fit animado durante
+    // la transicion calcula un zoom erroneo y la relajacion se dispara.
+    setTimeout(() => {
+      if (token !== transitionToken) return;
+      cy.fit(cy.elements(), 45);
+      relaxOverlaps();
+      cy.fit(cy.elements(), 45);
+      applyScreenSizes();
+      basePositions = new Map<string, { x: number; y: number }>();
+      cy.nodes().forEach((n: any) => {
+        basePositions.set(n.id(), { ...n.position() });
+      });
+      applyFilters();
+    }, 520);
+  }
+
+  viewSelect.addEventListener("change", () => applyView(viewSelect.value));
+  colorSelect.addEventListener("change", () => applyColorMode(colorSelect.value));
+  renderLegend();
+  updateMetrics();
+
   cy.on("tap", "node", (evt) => {
     try {
     const node = evt.target;
@@ -498,6 +661,9 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
     document.getElementById("p-name")!.textContent = d.name;
     document.getElementById("p-meta")!.textContent =
       `${d.role ?? "?"} · ${d.position} · ${d.team}`;
+    const clusterEl = document.getElementById("p-cluster")!;
+    clusterEl.textContent = d.cluster_label ?? "";
+    clusterEl.classList.remove("hidden");
     const badge = document.getElementById("p-mins-badge")!;
     badge.textContent = `${d.minutes} min`;
     badge.classList.remove("hidden");
@@ -619,7 +785,8 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
     cy.edges().forEach((e) => {
       const visibleEnds = e.source().visible() && e.target().visible();
       const matchWeight = e.data("weight") >= minWeight;
-      e.style("display", visibleEnds && matchWeight ? "element" : "none");
+      const matchView = e.data("view") === currentView;
+      e.style("display", visibleEnds && matchWeight && matchView ? "element" : "none");
     });
   }
 
