@@ -26,6 +26,7 @@ y escribe directamente `src/data/scouting_graph_data.json`. Ver `pipeline/README
 ## Componentes
 
 - `src/components/ScoutingGraph.astro`: grafo Cytoscape.js, radar por macro-rol y filtros.
-- `src/components/PlayerTable.astro`: tabla ordenable/filtrable con las 8 métricas.
+- `src/components/PlayerTable.astro`: tabla ordenable/filtrable paginada a 20 jugadores.
+- Los radares usan ejes específicos por macro-rol (definidos en `meta.role_axes`).
 - `src/components/PlayerCompare.astro`: comparador libre entre jugadores.
 - `src/components/SquadInput.astro`: plantilla controlada persistida en `localStorage`.

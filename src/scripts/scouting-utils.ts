@@ -13,6 +13,8 @@ export interface Player {
   carries_p90: number;
   def_actions_p90: number;
   shots_p90: number;
+  clearances_p90: number;
+  interceptions_p90: number;
   x?: number;
   y?: number;
   mirrored?: boolean;
@@ -33,6 +35,7 @@ export interface GraphData {
     roles?: string[];
     role_colors?: Record<string, string>;
     axes?: { key: string; label: string }[];
+    role_axes?: Record<string, { key: string; label: string }[]>;
     [key: string]: unknown;
   };
   bounds?: { by_role?: Record<string, Bounds>; global?: Bounds };
@@ -50,7 +53,49 @@ export const AXES = [
   { key: "carries_p90", label: "Conducciones/90" },
   { key: "def_actions_p90", label: "Acc. Def/90" },
   { key: "shots_p90", label: "Tiros/90" },
+  { key: "clearances_p90", label: "Despejes/90" },
+  { key: "interceptions_p90", label: "Intercepciones/90" },
 ] as const;
+
+/** Ejes valorables por macro-rol (se usan si el JSON no trae `meta.role_axes`). */
+export const DEFAULT_ROLE_AXES: Record<string, string[]> = {
+  "Center Back": [
+    "pass_acc", "passes_p90", "prog_passes_p90", "clearances_p90",
+    "interceptions_p90", "def_actions_p90", "carries_p90",
+  ],
+  "Full Back": [
+    "pass_acc", "passes_p90", "prog_passes_p90", "crosses_p90",
+    "key_passes_p90", "def_actions_p90", "carries_p90",
+  ],
+  "Defensive/Central Midfielder": [
+    "pass_acc", "passes_p90", "prog_passes_p90", "key_passes_p90",
+    "interceptions_p90", "def_actions_p90", "carries_p90",
+  ],
+  "Attacking Midfielder / Winger": [
+    "pass_acc", "passes_p90", "prog_passes_p90", "crosses_p90",
+    "key_passes_p90", "carries_p90", "shots_p90",
+  ],
+  Forward: [
+    "pass_acc", "passes_p90", "prog_passes_p90", "key_passes_p90",
+    "carries_p90", "shots_p90",
+  ],
+};
+
+/** Ejes del radar para un macro-rol, con degradacion a los 10 ejes globales. */
+export function axesForRole(
+  data: GraphData,
+  role?: string,
+): { key: string; label: string }[] {
+  const configured = role ? data.meta?.role_axes?.[role] : undefined;
+  if (configured?.length) return configured;
+  const labels = new Map<string, string>(AXES.map((a) => [a.key, a.label]));
+  const keys = role ? DEFAULT_ROLE_AXES[role] : undefined;
+  if (keys?.length) return keys.map((key) => ({ key, label: labels.get(key) ?? key }));
+  return (data.meta?.axes ?? AXES).map((a: { key: string; label: string }) => ({
+    key: a.key,
+    label: a.label,
+  }));
+}
 
 /** Rangos de los ejes calculados sobre un conjunto de jugadores. */
 export function computeBounds(nodes: Player[]): Bounds {
