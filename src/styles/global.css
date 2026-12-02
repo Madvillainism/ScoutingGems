@@ -45,6 +45,8 @@ body {
 /* Textos que antes eran blancos sobre fondo oscuro. */
 [data-theme='light'] .text-white { color: #0f172a; }
 [data-theme='light'] .text-amber-400 { color: #670e36; }
+/* Botones claret: el texto debe seguir siendo blanco sobre el fondo de marca. */
+[data-theme='light'] .bg-\[\#670E36\] { color: #ffffff; }
 
 /* Radares SVG de los otros componentes (el del grafo ya usa tokens JS). */
 [data-theme='light'] svg text[fill='#94a3b8'] { fill: #475569; }
