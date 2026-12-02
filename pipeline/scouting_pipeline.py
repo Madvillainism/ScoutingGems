@@ -117,8 +117,35 @@ AXES = [
     {"key": "carries_p90", "label": "Conducciones/90"},
     {"key": "def_actions_p90", "label": "Acc. Def/90"},
     {"key": "shots_p90", "label": "Tiros/90"},
+    {"key": "clearances_p90", "label": "Despejes/90"},
+    {"key": "interceptions_p90", "label": "Intercepciones/90"},
 ]
 STAT_COLS = [a["key"] for a in AXES]
+
+# Ejes del radar que aportan informacion para cada macro-rol. Un delantero no
+# necesita medir despejes ni un central centros/tiros.
+ROLE_AXES: dict[str, tuple[str, ...]] = {
+    "Center Back": (
+        "pass_acc", "passes_p90", "prog_passes_p90", "clearances_p90",
+        "interceptions_p90", "def_actions_p90", "carries_p90",
+    ),
+    "Full Back": (
+        "pass_acc", "passes_p90", "prog_passes_p90", "crosses_p90",
+        "key_passes_p90", "def_actions_p90", "carries_p90",
+    ),
+    "Defensive/Central Midfielder": (
+        "pass_acc", "passes_p90", "prog_passes_p90", "key_passes_p90",
+        "interceptions_p90", "def_actions_p90", "carries_p90",
+    ),
+    "Attacking Midfielder / Winger": (
+        "pass_acc", "passes_p90", "prog_passes_p90", "crosses_p90",
+        "key_passes_p90", "carries_p90", "shots_p90",
+    ),
+    "Forward": (
+        "pass_acc", "passes_p90", "prog_passes_p90", "key_passes_p90",
+        "carries_p90", "shots_p90",
+    ),
+}
 PATTERN_COLS = [f"{side}_z{i}" for side in ("origin", "target") for i in range(12)]
 
 # Paleta Aston Villa por macro-rol (claret / cyan + complementarios accesibles).
@@ -289,6 +316,8 @@ def build_player_profiles(
             group,
             group["type"].isin(["Duel", "Interception", "Ball Recovery", "Pressure"]),
         )
+        clearances = _count(group, group["type"] == "Clearance")
+        interceptions = _count(group, group["type"] == "Interception")
 
         row: dict = {
             "name": str(player),
@@ -305,6 +334,8 @@ def build_player_profiles(
             "carries_p90": round(carries * per_90, 2),
             "def_actions_p90": round(defensive * per_90, 2),
             "shots_p90": round(shots * per_90, 2),
+            "clearances_p90": round(clearances * per_90, 2),
+            "interceptions_p90": round(interceptions * per_90, 2),
         }
 
         # Firmas espaciales: rejilla 4x3 (12 zonas) de origen y destino de pase.
@@ -499,6 +530,13 @@ def build_payload(
             "roles": [r for r in MACRO_ROLES if (profiles["role"] == r).any()],
             "role_colors": ROLE_COLORS,
             "axes": AXES,
+            "role_axes": {
+                role: [
+                    {"key": key, "label": next(a["label"] for a in AXES if a["key"] == key)}
+                    for key in keys
+                ]
+                for role, keys in ROLE_AXES.items()
+            },
             "weights": {"stats": W_STATS, "patterns": W_PATTERNS},
             "k_neighbors": K_NEIGHBORS,
             "sim_threshold": SIM_THRESHOLD,

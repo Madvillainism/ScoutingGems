@@ -147,7 +147,7 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
 
       <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] text-slate-500 flex justify-between">
         <span>StatsBomb Open Data</span>
-        <span>Normalizado intra-rol · por 90 min</span>
+        <span>Ejes por macro-rol · normalizado intra-rol</span>
       </div>
     </aside>
   </div>
@@ -162,7 +162,7 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
 <script>
   import cytoscape from "cytoscape";
   import {
-    AXES as radarAxes,
+    axesForRole,
     boundsForRole,
     normalize as normalizeValue,
     roleColor,
@@ -178,6 +178,7 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
   // Función generadora del Radar Comparativo en SVG puro
   function renderRadarChart(p1: any, p2: any | null) {
     bounds = boundsForRole(rawData, p1?.role);
+    const radarAxes = axesForRole(rawData, p1?.role);
     const svg = document.getElementById("radar-svg")!;
     const cx = 160;
     const cy = 135;

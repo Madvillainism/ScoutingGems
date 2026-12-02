@@ -12,8 +12,8 @@ const roles = (graphData.meta?.roles ??
     </span>
     <h2 class="text-2xl font-bold text-white mt-1">Comparación de jugadores</h2>
     <p class="text-sm text-slate-400">
-      Elige dos jugadores del grafo. El radar usa los rangos del macro-rol del jugador A
-      ({roles.length} macro-roles disponibles). Si no hay arista k-NN directa se indica explícitamente.
+      Elige dos jugadores del grafo. El radar usa los ejes y rangos valorables del macro-rol
+      del jugador A ({roles.length} macro-roles disponibles). Si no hay arista k-NN directa se indica explícitamente.
     </p>
   </div>
 
@@ -63,7 +63,7 @@ const roles = (graphData.meta?.roles ??
 
 <script>
   import {
-    AXES,
+    axesForRole,
     boundsForRole,
     normalize,
     cosineSimilarity,
@@ -73,7 +73,7 @@ const roles = (graphData.meta?.roles ??
   const rawData = JSON.parse(document.getElementById("cmp-json")!.textContent!);
   const nodes = rawData.nodes as any[];
   const links = rawData.links as any[];
-  const axes = rawData.meta?.axes ?? AXES;
+  let axes = axesForRole(rawData);
   let bounds = boundsForRole(rawData);
 
   const selA = document.getElementById("cmp-a") as HTMLSelectElement;
@@ -92,8 +92,9 @@ const roles = (graphData.meta?.roles ??
   }
   selB.selectedIndex = Math.min(1, nodes.length - 1);
 
-  function renderRadar(p1: any, p2: any | null) {
+  function renderRadar(p1: any, p2: any | null, roleAxes: any[]) {
     bounds = boundsForRole(rawData, p1?.role);
+    axes = roleAxes;
     const cx = 160, cy = 135, maxR = 86, levels = 4, total = axes.length;
     const getCoords = (i: number, r: number) => {
       const a = (Math.PI * 2 * i) / total - Math.PI / 2;
@@ -129,12 +130,14 @@ const roles = (graphData.meta?.roles ??
     const b = nodes.find((n: any) => String(n.id) === selB.value);
     if (!a || !b) return;
     const w = edgeWeight(Number(a.id), Number(b.id), links);
-    const cos = cosineSimilarity(a, b, boundsForRole(rawData, a.role));
+    const roleBounds = boundsForRole(rawData, a.role);
+    const roleAxes = axesForRole(rawData, a.role);
+    const cos = cosineSimilarity(a, b, roleBounds);
     const crossRole = a.role !== b.role;
 
     result.innerHTML = `
       <p><strong class="text-white">${a.name}</strong> (${a.team} · ${a.role}) vs <strong class="text-white">${b.name}</strong> (${b.team} · ${b.role})</p>
-      <p>Similitud coseno (${axes.length} ejes, bounds de ${a.role}): <span class="font-mono text-[#F77F00] font-semibold">${(cos * 100).toFixed(1)}%</span></p>
+      <p>Similitud coseno (${roleAxes.length} ejes de ${a.role}, bounds del rol): <span class="font-mono text-[#F77F00] font-semibold">${(cos * 100).toFixed(1)}%</span></p>
       ${crossRole ? '<p class="text-amber-400">Macro-roles distintos: la comparativa es orientativa (rangos del rol de A).</p>' : ""}
       ${
         w !== null
@@ -145,7 +148,7 @@ const roles = (graphData.meta?.roles ??
     legend.classList.remove("hidden");
     document.getElementById("legend-p1")!.textContent = a.name.split(" ").slice(-1)[0];
     document.getElementById("legend-p2")!.textContent = b.name.split(" ").slice(-1)[0];
-    renderRadar(a, b);
+    renderRadar(a, b, roleAxes);
   }
 
   selA.addEventListener("change", compare);

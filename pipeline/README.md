@@ -38,5 +38,11 @@ para poder comparar bandas contrarias.
 
 `src/data/scouting_graph_data.json` con claves `meta`, `bounds` (por macro-rol),
 `models` (`cosine_baseline`, más modelos futuros marcados como `planned`), `nodes`
-y `links`. Cada nodo incluye 8 métricas por 90 min y las firmas espaciales
-`origin_z0..11` / `target_z0..11` (rejilla 4×3).
+y `links`. Cada nodo incluye 10 métricas por 90 min (incluidas `clearances_p90`
+e `interceptions_p90`) y las firmas espaciales `origin_z0..11` / `target_z0..11`
+(rejilla 4×3).
+
+`meta.role_axes` define qué ejes del radar son valorables en cada macro-rol:
+los centrales miden despejes e intercepciones (no centros ni tiros), los
+delanteros miden tiros y pases clave (no despejes), etc. El frontend consume
+este mapa para dibujar un radar distinto según el jugador seleccionado.

@@ -58,7 +58,26 @@ const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
       <tbody id="table-body" class="divide-y divide-slate-800"></tbody>
     </table>
   </div>
-  <p id="table-count" class="mt-3 text-xs text-slate-500"></p>
+  <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+    <p id="table-count" class="text-xs text-slate-500"></p>
+    <div class="flex items-center gap-2">
+      <button
+        id="table-prev"
+        type="button"
+        class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+      >
+        ← Anterior
+      </button>
+      <span id="table-page" class="text-xs font-mono text-[#95BFE5]"></span>
+      <button
+        id="table-next"
+        type="button"
+        class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+      >
+        Siguiente →
+      </button>
+    </div>
+  </div>
 </section>
 
 <script
@@ -78,8 +97,14 @@ const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
   const roleFilter = document.getElementById("table-role-filter") as HTMLSelectElement;
   const posFilter = document.getElementById("table-pos-filter") as HTMLSelectElement;
 
+  const PAGE_SIZE = 20;
+  let page = 1;
   let sortKey = "name";
   let sortDir = 1;
+
+  const prevBtn = document.getElementById("table-prev") as HTMLButtonElement;
+  const nextBtn = document.getElementById("table-next") as HTMLButtonElement;
+  const pageEl = document.getElementById("table-page")!;
 
   function updatePositions() {
     const role = roleFilter.value;
@@ -114,7 +139,12 @@ const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
       return (va - vb) * sortDir;
     });
 
-    tbody.innerHTML = sorted
+    const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+    page = Math.min(Math.max(1, page), totalPages);
+    const start = (page - 1) * PAGE_SIZE;
+    const visible = sorted.slice(start, start + PAGE_SIZE);
+
+    tbody.innerHTML = visible
       .map(
         (n: any) => `
         <tr class="hover:bg-slate-900/60">
@@ -127,7 +157,10 @@ const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
         </tr>`
       )
       .join("");
-    countEl.textContent = `Mostrando ${sorted.length} de ${nodes.length} jugadores.`;
+    countEl.textContent = `Mostrando ${start + 1}–${start + visible.length} de ${sorted.length} jugadores (de ${nodes.length} en el dataset).`;
+    pageEl.textContent = `Página ${page} de ${totalPages}`;
+    prevBtn.disabled = page === 1;
+    nextBtn.disabled = page === totalPages;
   }
 
   document.querySelectorAll("th[data-sort]").forEach((th) => {
@@ -138,13 +171,17 @@ const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
         sortKey = key;
         sortDir = 1;
       }
+      page = 1;
       render();
     });
   });
 
-  searchInput.addEventListener("input", render);
-  roleFilter.addEventListener("change", () => { updatePositions(); render(); });
-  posFilter.addEventListener("change", render);
+  prevBtn.addEventListener("click", () => { if (page > 1) { page--; render(); } });
+  nextBtn.addEventListener("click", () => { page++; render(); });
+
+  searchInput.addEventListener("input", () => { page = 1; render(); });
+  roleFilter.addEventListener("change", () => { page = 1; updatePositions(); render(); });
+  posFilter.addEventListener("change", () => { page = 1; render(); });
   updatePositions();
   render();
 </script>
