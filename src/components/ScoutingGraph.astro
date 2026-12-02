@@ -80,6 +80,13 @@ const roles = (graphData.meta?.roles ??
       >
         Centrar Grafo
       </button>
+      <button
+        id="theme-btn"
+        type="button"
+        class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]"
+      >
+        Modo claro
+      </button>
       <p id="model-metrics" class="w-full text-[11px] text-slate-400 mt-1"></p>
     </div>
   </div>
@@ -193,6 +200,26 @@ const roles = (graphData.meta?.roles ??
     document.getElementById("scouting-json")!.textContent!,
   );
 
+  // Tema persistido. Los colores slate se invierten via CSS (global.css); aqui
+  // solo se ajustan los colores dibujados en canvas/SVG por Cytoscape.
+  const THEME_KEY = "scouting-theme";
+  let theme: "dark" | "light" =
+    localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = theme;
+  const THEMES = {
+    dark: {
+      edge: "#8195AE", edgeOpacity: 0.72, nodeLabel: "#e2e8f0",
+      nodeBorder: "#0f172a", grid: "#1e293b", label: "#94a3b8",
+    },
+    light: {
+      edge: "#9C7890", edgeOpacity: 0.62, nodeLabel: "#1e293b",
+      nodeBorder: "#ffffff", grid: "#cbd5e1", label: "#475569",
+    },
+  };
+  let themeColors = THEMES[theme];
+  let activePrimaryData: any = null;
+  let activeCandidateData: any = null;
+
   // Rangos del macro-rol del jugador objetivo (se recalculan en cada comparativa).
   let bounds = boundsForRole(rawData);
 
@@ -228,21 +255,21 @@ const roles = (graphData.meta?.roles ??
           return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
         })
         .join(" ");
-      svgHtml += `<polygon points="${points}" fill="none" stroke="#1e293b" stroke-width="1" />`;
+      svgHtml += `<polygon points="${points}" fill="none" stroke="${themeColors.grid}" stroke-width="1" />`;
     }
 
     // 2. Ejes radiales y etiquetas
     radarAxes.forEach((axis, i) => {
       const endPt = getCoords(i, 1);
       const labelPt = getCoords(i, 1.24);
-      svgHtml += `<line x1="${cx}" y1="${cy}" x2="${endPt.x.toFixed(1)}" y2="${endPt.y.toFixed(1)}" stroke="#1e293b" stroke-width="1" />`;
+      svgHtml += `<line x1="${cx}" y1="${cy}" x2="${endPt.x.toFixed(1)}" y2="${endPt.y.toFixed(1)}" stroke="${themeColors.grid}" stroke-width="1" />`;
 
       let anchor = "middle";
       if (labelPt.x < cx - 15) anchor = "end";
       if (labelPt.x > cx + 15) anchor = "start";
 
       svgHtml += `
-        <text x="${labelPt.x.toFixed(1)}" y="${labelPt.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9.5" font-weight="500">
+        <text x="${labelPt.x.toFixed(1)}" y="${labelPt.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="${themeColors.label}" font-size="9.5" font-weight="500">
           ${axis.label}
         </text>
       `;
@@ -335,14 +362,14 @@ const roles = (graphData.meta?.roles ??
           "background-color": "data(displayColor)",
           // Con 404 nodos, enseñar todas las etiquetas a la vez es ilegible.
           label: (n: any) => (n.hasClass("labeled") ? n.data("label") : ""),
-          color: "#e2e8f0",
+          color: themeColors.nodeLabel,
           "font-size": "11px",
           "text-valign": "top",
           "text-margin-y": -6,
           width: 26,
           height: 26,
           "border-width": 2,
-          "border-color": "#0f172a",
+          "border-color": themeColors.nodeBorder,
         },
       },
       {
@@ -359,8 +386,8 @@ const roles = (graphData.meta?.roles ??
         selector: "edge",
         style: {
           width: "mapData(weight, 0.4, 1.0, 1, 5)",
-          "line-color": "#475569",
-          opacity: 0.55,
+          "line-color": themeColors.edge,
+          opacity: themeColors.edgeOpacity,
           "curve-style": "bezier",
           display: (e: any) => (e.data("view") === currentView ? "element" : "none"),
         },
@@ -520,7 +547,6 @@ const roles = (graphData.meta?.roles ??
     separatedFor = node.id();
   }
 
-  let activePrimaryData: any = null;
   let activeNodeId: string | null = null;
 
   // --- Selectores de vista / modelo y de coloreado -------------------------
@@ -528,6 +554,34 @@ const roles = (graphData.meta?.roles ??
   const colorSelect = document.getElementById("color-select") as HTMLSelectElement;
   const legendEl = document.getElementById("graph-legend")!;
   const metricsEl = document.getElementById("model-metrics")!;
+  const themeBtn = document.getElementById("theme-btn")!;
+
+  function applyTheme() {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem(THEME_KEY, theme);
+    themeColors = THEMES[theme];
+    themeBtn.textContent = theme === "dark" ? "Modo claro" : "Modo oscuro";
+    cy.style()
+      .selector("edge")
+      .style({
+        "line-color": themeColors.edge,
+        opacity: themeColors.edgeOpacity,
+      })
+      .selector("node")
+      .style({
+        color: themeColors.nodeLabel,
+        "border-color": themeColors.nodeBorder,
+      })
+      .update();
+    if (activePrimaryData) renderRadarChart(activePrimaryData, activeCandidateData);
+  }
+
+  themeBtn.addEventListener("click", () => {
+    theme = theme === "dark" ? "light" : "dark";
+    applyTheme();
+  });
+  applyTheme();
+
   const clientRoles: string[] =
     rawData.meta?.roles ?? [...new Set(rawData.nodes.map((n: any) => n.role))];
 
@@ -680,6 +734,7 @@ const roles = (graphData.meta?.roles ??
 
     const topCandidate =
       neighborsData.length > 0 ? neighborsData[0].nodeData : null;
+    activeCandidateData = topCandidate;
 
     // Actualizar leyenda y dibujar radar
     const legendEl = document.getElementById("radar-legend")!;
@@ -738,6 +793,7 @@ const roles = (graphData.meta?.roles ??
         document.getElementById("legend-p2")!.textContent = chosen.name
           .split(" ")
           .slice(-1)[0];
+        activeCandidateData = chosen;
         renderRadarChart(activePrimaryData, chosen);
       });
     });

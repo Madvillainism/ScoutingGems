@@ -6,9 +6,49 @@ html {
 }
 
 body {
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--color-slate-950);
+  color: var(--color-slate-100);
 }
+
+/* ---------------------------------------------------------------------------
+   Modo claro: se invierten los tokens slate de Tailwind 4. Las utilidades
+   `bg-slate-900` etc. referencian estas variables, así que todos los
+   componentes cambian de tema sin tocar sus clases. Los Aston Villa
+   (claret/cyan) se conservan como acentos de marca.
+--------------------------------------------------------------------------- */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #64748b;
+  --color-slate-600: #94a3b8;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #ffffff;
+}
+
+/* Variantes con opacidad: Tailwind las compila a hardcoded rgba, no a variables. */
+[data-theme='light'] .bg-slate-900\/70 { background-color: rgba(241, 245, 249, 0.78); }
+[data-theme='light'] .bg-slate-900\/90 { background-color: rgba(241, 245, 249, 0.94); }
+[data-theme='light'] .hover\:bg-slate-900\/60:hover { background-color: rgba(226, 232, 240, 0.75); }
+[data-theme='light'] .bg-slate-950\/85 { background-color: rgba(255, 255, 255, 0.9); }
+[data-theme='light'] .bg-slate-950\/80 { background-color: rgba(255, 255, 255, 0.9); }
+[data-theme='light'] .bg-slate-950\/50 { background-color: rgba(255, 255, 255, 0.65); }
+[data-theme='light'] .bg-slate-950\/70 { background-color: rgba(255, 255, 255, 0.8); }
+[data-theme='light'] .border-slate-800\/80 { border-color: rgba(203, 213, 225, 0.9); }
+[data-theme='light'] .border-slate-800\/60 { border-color: rgba(203, 213, 225, 0.85); }
+
+/* Textos que antes eran blancos sobre fondo oscuro. */
+[data-theme='light'] .text-white { color: #0f172a; }
+[data-theme='light'] .text-amber-400 { color: #670e36; }
+
+/* Radares SVG de los otros componentes (el del grafo ya usa tokens JS). */
+[data-theme='light'] svg text[fill='#94a3b8'] { fill: #475569; }
+[data-theme='light'] svg [stroke='#1e293b'] { stroke: #cbd5e1; }
 
 /* Respetar preferencia de movimiento reducido */
 @media (prefers-reduced-motion: reduce) {
