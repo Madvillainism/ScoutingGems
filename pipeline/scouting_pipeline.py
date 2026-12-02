@@ -33,6 +33,8 @@ from sklearn.metrics.pairwise import cosine_similarity, pairwise_distances
 from sklearn.preprocessing import StandardScaler
 from statsbombpy import sb
 
+from gnn_models import analyze_gnn, build_role_features
+
 # ---------------------------------------------------------------------------
 # CONFIGURACION (variables al inicio, como pide el TFM)
 # ---------------------------------------------------------------------------
@@ -158,6 +160,70 @@ ROLE_AXES: dict[str, tuple[str, ...]] = {
     ),
 }
 PATTERN_COLS = [f"{side}_z{i}" for side in ("origin", "target") for i in range(12)]
+
+# Glosario táctico listo para el tab de leyenda del frontend.
+METRIC_GLOSSARY = {
+    "pass_acc": {
+        "label": "Precisión de pase",
+        "unit": "%",
+        "definition": "Pases completados / pases intentados × 100.",
+        "tactical_context": "Fiabilidad en la salida de balón y en la circulación bajo presión.",
+    },
+    "passes_p90": {
+        "label": "Pases por 90'",
+        "unit": "pases/90'",
+        "definition": "Número de pases intentados por cada 90 minutos jugados.",
+        "tactical_context": "Volumen de participación en la construcción del juego.",
+    },
+    "prog_passes_p90": {
+        "label": "Pases progresivos por 90'",
+        "unit": "pases/90'",
+        "definition": "Pases completados con avance ≥ 15 m hacia la portería rival, por 90'.",
+        "tactical_context": "Capacidad de romper líneas y acercar el balón a zonas de decisión.",
+    },
+    "crosses_p90": {
+        "label": "Centros por 90'",
+        "unit": "centros/90'",
+        "definition": "Pases con el cualificador de centro al área, por 90'.",
+        "tactical_context": "Aporte en banda y capacidad de generar situaciones de remate desde el lateral.",
+    },
+    "key_passes_p90": {
+        "label": "Pases clave por 90'",
+        "unit": "pases/90'",
+        "definition": "Último pase previo a un remate (shot assist), por 90'.",
+        "tactical_context": "Calidad de la decisión final en la creación de ocasiones.",
+    },
+    "carries_p90": {
+        "label": "Conducciones por 90'",
+        "unit": "conducciones/90'",
+        "definition": "Conducciones de balón registradas por 90 minutos.",
+        "tactical_context": "Capacidad de avanzar con el balón y fijar defensores.",
+    },
+    "def_actions_p90": {
+        "label": "Acciones defensivas por 90'",
+        "unit": "acciones/90'",
+        "definition": "Duelos, intercepciones, recuperaciones y presiones, por 90'.",
+        "tactical_context": "Intensidad y volumen en la recuperación del balón.",
+    },
+    "shots_p90": {
+        "label": "Remates por 90'",
+        "unit": "remates/90'",
+        "definition": "Remates intentados por 90 minutos.",
+        "tactical_context": "Volumen de finalización y amenaza ofensiva directa.",
+    },
+    "clearances_p90": {
+        "label": "Despejes por 90'",
+        "unit": "despejes/90'",
+        "definition": "Acciones de despeje del balón en zonas propias, por 90'.",
+        "tactical_context": "Capacidad de despejar el área y neutralizar centros rivales.",
+    },
+    "interceptions_p90": {
+        "label": "Intercepciones por 90'",
+        "unit": "intercepciones/90'",
+        "definition": "Balones interceptados antes de llegar al receptor rival, por 90'.",
+        "tactical_context": "Lectura táctica y anticipación en la línea de pase.",
+    },
+}
 
 # Paleta Aston Villa por macro-rol (claret / cyan + complementarios accesibles).
 ROLE_COLORS = {
@@ -658,9 +724,9 @@ def build_payload(
     coords: dict[int, tuple[float, float]],
     matches_used: int,
     analysis: dict,
+    models: dict,
 ) -> dict:
     labels_by_id = {c["id"]: c for c in analysis["clusters"]}
-    umap_coords = analysis["umap_coords"]
     nodes = []
     for i, (_, row) in enumerate(profiles.iterrows()):
         node_id = int(row["id"])
@@ -707,50 +773,11 @@ def build_payload(
             "k_neighbors": K_NEIGHBORS,
             "sim_threshold": SIM_THRESHOLD,
             "mirror_roles": sorted(MIRROR_ROLES),
+            "metric_glossary": METRIC_GLOSSARY,
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         },
         "bounds": compute_bounds(profiles),
-        "models": {
-            "cosine_baseline": {
-                "status": "active",
-                "label": "Grafo k-NN (Similitud Coseno)",
-                "description": "Coseno sobre features estandarizadas intra-rol (stats + firmas espaciales 4x3).",
-                "features": {"stats": STAT_COLS, "spatial": PATTERN_COLS},
-                "weights": {"stats": W_STATS, "patterns": W_PATTERNS},
-                "scope": "intra_role",
-                "metrics": {"role_purity_at_5": analysis["cosine_purity"]},
-            },
-            "umap_clustering": {
-                "status": "active",
-                "label": "UMAP + Clustering Táctico",
-                "description": (
-                    "Proyección UMAP 2D (n_neighbors=10, min_dist=0.15, métrica coseno) sobre "
-                    "las mismas features estandarizadas intra-rol, con KMeans por macro-rol "
-                    "para descubrir sub-roles funcionales."
-                ),
-                "features": {"stats": STAT_COLS, "spatial": PATTERN_COLS},
-                "weights": {"stats": W_STATS, "patterns": W_PATTERNS},
-                "params": {
-                    "n_neighbors": UMAP_NEIGHBORS,
-                    "min_dist": UMAP_MIN_DIST,
-                    "metric": UMAP_METRIC,
-                    "clusters_per_role": CLUSTERS_PER_ROLE,
-                    "random_state": RANDOM_SEED,
-                },
-                "metrics": analysis["metrics"],
-                "clusters": analysis["clusters"],
-                "positions": {
-                    str(int(row["id"])): {
-                        "x": float(umap_coords[i][0]),
-                        "y": float(umap_coords[i][1]),
-                    }
-                    for i, (_, row) in enumerate(profiles.iterrows())
-                },
-                "links": analysis["umap_links"],
-            },
-            "graphsage": {"status": "planned"},
-            "lightgcn": {"status": "planned"},
-        },
+        "models": models,
         "nodes": nodes,
         "links": links,
     }
@@ -774,7 +801,27 @@ def main() -> None:
     graph, links = build_knn_graph(profiles, sim)
     coords = compute_layout(graph, profiles)
     analysis = analyze_models(profiles, features, sim_full, sim)
-    payload = build_payload(profiles, links, coords, matches_used, analysis)
+    bounds = compute_bounds(profiles)
+    gnn_features, gnn_feature_names = build_role_features(
+        profiles, bounds, ROLE_AXES, PATTERN_COLS
+    )
+    reference_positions = {
+        str(int(row["id"])): {
+            "x": float(analysis["umap_coords"][i][0]),
+            "y": float(analysis["umap_coords"][i][1]),
+        }
+        for i, (_, row) in enumerate(profiles.iterrows())
+    }
+    models = analyze_gnn(
+        profiles,
+        gnn_features,
+        gnn_feature_names,
+        bounds,
+        ROLE_AXES,
+        analysis["cluster_labels"],
+        reference_positions,
+    )
+    payload = build_payload(profiles, links, coords, matches_used, analysis, models)
     export_json(payload)
     log("Fase 2 completada.")
 
