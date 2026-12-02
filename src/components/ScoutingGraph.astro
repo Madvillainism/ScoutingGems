@@ -61,7 +61,7 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
   <!-- Contenedor Principal: Lienzo Grafo (7 cols) + Ficha & Radar (5 cols) -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
     <!-- Grafo Cytoscape -->
-    <div class="lg:col-span-7 relative bg-slate-900/70 rounded-xl border border-slate-800 overflow-hidden h-[640px]">
+    <div class="lg:col-span-7 relative bg-slate-900/70 rounded-xl border border-slate-800 overflow-hidden h-[760px]">
       <div id="cy" class="w-full h-full"></div>
 
       <div class="absolute bottom-3 left-3 flex flex-wrap gap-3 bg-slate-950/85 backdrop-blur px-3 py-2 rounded-lg border border-slate-800 text-xs">
@@ -272,19 +272,35 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
   const cy = cytoscape({
     container: document.getElementById("cy"),
     elements,
-    layout: { name: "preset", fit: true, padding: 40 },
+    // Layout de fuerza: mayor repulsion y separacion para que jugadores muy
+    // similares no queden apilados. Las posiciones del JSON se usan como semilla.
+    layout: {
+      name: "cose",
+      animate: false,
+      fit: true,
+      padding: 45,
+      randomize: false,
+      nodeRepulsion: () => 24000,
+      idealEdgeLength: () => 80,
+      edgeElasticity: () => 65,
+      gravity: 0.15,
+      nodeOverlap: 4,
+      componentSpacing: 60,
+      numIter: 400,
+    },
     style: [
       {
         selector: "node",
         style: {
           "background-color": "data(color)",
-          label: "data(label)",
+          // Con 404 nodos, enseñar todas las etiquetas a la vez es ilegible.
+          label: (n: any) => (n.hasClass("labeled") ? n.data("label") : ""),
           color: "#e2e8f0",
           "font-size": "11px",
           "text-valign": "top",
           "text-margin-y": -6,
-          width: 32,
-          height: 32,
+          width: 26,
+          height: 26,
           "border-width": 2,
           "border-color": "#0f172a",
         },
@@ -293,8 +309,8 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
         selector: "node:selected",
         style: {
           "background-color": "#f59e0b",
-          width: 34,
-          height: 34,
+          width: 30,
+          height: 30,
           "border-width": 3,
           "border-color": "#fef3c7",
         },
@@ -323,14 +339,154 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
     ],
   });
 
-  cy.fit(cy.elements(), 40);
+  cy.fit(cy.elements(), 45);
   cy.center();
 
+  // Relajación de colisiones en coordenadas de pantalla: garantiza que ningún
+  // par de nodos quede a menos de 34 px tras el zoom aplicado por `fit`.
+  function relaxOverlaps() {
+    const minDistance = 34 / cy.zoom();
+    const items = cy.nodes().map((n) => ({
+      node: n,
+      x: n.position("x"),
+      y: n.position("y"),
+    }));
+    for (let iter = 0; iter < 250; iter++) {
+      let moved = false;
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i];
+          const b = items[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist >= minDistance) continue;
+          const angle = dist < 0.001 ? ((i * 7 + j * 13) % 360) * (Math.PI / 180) : Math.atan2(dy, dx);
+          const push = (minDistance - dist) / 2;
+          const ux = Math.cos(angle) * push;
+          const uy = Math.sin(angle) * push;
+          a.x -= ux;
+          a.y -= uy;
+          b.x += ux;
+          b.y += uy;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    cy.batch(() => {
+      items.forEach((p) => p.node.position({ x: p.x, y: p.y }));
+    });
+    cy.center();
+  }
+  relaxOverlaps();
+
+  // El zoom del grafo completo es pequeno (404 nodos): los tamanos se expresan
+  // en pixeles de pantalla para que nodos y etiquetas sigan siendo legibles.
+  const screenScale = 1 / cy.zoom();
+  cy.style()
+    .selector("node")
+    .style({
+      width: 15 * screenScale,
+      height: 15 * screenScale,
+      "font-size": 9 * screenScale,
+      "text-margin-y": -6 * screenScale,
+    })
+    .selector("node:selected")
+    .style({ width: 19 * screenScale, height: 19 * screenScale })
+    .update();
+
+  // Posiciones "en reposo" tras el layout. Al seleccionar un nodo se separan
+  // ligeramente los cercanos (incluidos sus vecinos) y se restauran al salir.
+  const basePositions = new Map<string, { x: number; y: number }>();
+  cy.nodes().forEach((n) => {
+    basePositions.set(n.id(), { ...n.position() });
+  });
+  let separatedFor: string | null = null;
+
+  function restorePositions(animate = true) {
+    if (!separatedFor) return;
+    cy.batch(() => {
+      cy.nodes().forEach((n) => {
+        const base = basePositions.get(n.id());
+        if (!base) return;
+        const moved =
+          Math.abs(n.position("x") - base.x) > 0.5 ||
+          Math.abs(n.position("y") - base.y) > 0.5;
+        if (!moved) return;
+        if (animate) {
+          n.animate(
+            { position: { x: base.x, y: base.y } },
+            { duration: 220, easing: "ease-out-cubic" },
+          );
+        } else {
+          n.position(base);
+        }
+      });
+    });
+    separatedFor = null;
+  }
+
+  function separateAround(node: any) {
+    const p = { ...node.position() };
+    const target = new Map<string, { x: number; y: number }>();
+    const MIN_SELECTED = 72 / cy.zoom();
+
+    cy.nodes().difference(node).forEach((n) => {
+      const q = n.position();
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < MIN_SELECTED) {
+        const angle = dist < 1 ? Math.random() * Math.PI * 2 : Math.atan2(dy, dx);
+        target.set(n.id(), {
+          x: p.x + Math.cos(angle) * MIN_SELECTED,
+          y: p.y + Math.sin(angle) * MIN_SELECTED,
+        });
+      }
+    });
+
+    // Los vecinos también se separan entre sí para que las etiquetas no se solapen.
+    const neighbors = node.neighborhood("node");
+    const MIN_NEIGHBOR = 46 / cy.zoom();
+    for (let i = 0; i < neighbors.length; i++) {
+      for (let j = i + 1; j < neighbors.length; j++) {
+        const a = target.get(neighbors[i].id()) ?? neighbors[i].position();
+        const b = target.get(neighbors[j].id()) ?? neighbors[j].position();
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < MIN_NEIGHBOR && dist > 0) {
+          const push = (MIN_NEIGHBOR - dist) / 2;
+          const ux = dx / dist;
+          const uy = dy / dist;
+          target.set(neighbors[i].id(), { x: a.x - ux * push, y: a.y - uy * push });
+          target.set(neighbors[j].id(), { x: b.x + ux * push, y: b.y + uy * push });
+        }
+      }
+    }
+
+    target.forEach((pos, id) => {
+      cy.getElementById(id).animate(
+        { position: pos },
+        { duration: 260, easing: "ease-out-cubic" },
+      );
+    });
+    separatedFor = node.id();
+  }
+
   let activePrimaryData: any = null;
+  let activeNodeId: string | null = null;
 
   cy.on("tap", "node", (evt) => {
     try {
     const node = evt.target;
+    restorePositions(false);
+    separateAround(node);
+    cy.nodes().removeClass("labeled");
+    node.addClass("labeled");
+    node.neighborhood("node").addClass("labeled");
+    activeNodeId = node.id();
     const d = node.data();
     activePrimaryData = d;
 
@@ -426,6 +582,21 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
   cy.on("tap", (evt) => {
     if (evt.target === cy) {
       cy.elements().removeClass("highlighted dimmed");
+      cy.nodes().removeClass("labeled");
+      activeNodeId = null;
+      restorePositions(true);
+    }
+  });
+
+  cy.on("mouseover", "node", (evt) => evt.target.addClass("labeled"));
+  cy.on("mouseout", "node", (evt) => {
+    if (!activeNodeId) {
+      evt.target.removeClass("labeled");
+      return;
+    }
+    const focus = cy.getElementById(activeNodeId);
+    if (!focus.closedNeighborhood("node").contains(evt.target)) {
+      evt.target.removeClass("labeled");
     }
   });
 
@@ -456,6 +627,10 @@ const roleColors = (graphData.meta?.role_colors ?? {}) as Record<string, string>
 
   document.getElementById("reset-btn")!.addEventListener("click", () => {
     cy.elements().removeClass("highlighted dimmed");
-    cy.fit(undefined, 40);
+    cy.nodes().removeClass("labeled");
+    activeNodeId = null;
+    restorePositions(true);
+    cy.fit(undefined, 45);
+    cy.center();
   });
 </script>
