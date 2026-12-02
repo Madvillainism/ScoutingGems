@@ -709,8 +709,10 @@ const roles = (graphData.meta?.roles ??
     activePrimaryData = d;
 
     cy.elements().removeClass("highlighted dimmed");
-    cy.elements().not(node.closedNeighborhood()).addClass("dimmed");
+    cy.nodes().not(node.closedNeighborhood()).addClass("dimmed");
     node.connectedEdges().addClass("highlighted");
+    // Ocultar todas las aristas que no tocan el nodo seleccionado.
+    applyFilters();
 
     document.getElementById("p-name")!.textContent = d.name;
     document.getElementById("p-meta")!.textContent =
@@ -808,6 +810,7 @@ const roles = (graphData.meta?.roles ??
       cy.nodes().removeClass("labeled");
       activeNodeId = null;
       restorePositions(true);
+      applyFilters();
     }
   });
 
@@ -842,7 +845,12 @@ const roles = (graphData.meta?.roles ??
       const visibleEnds = e.source().visible() && e.target().visible();
       const matchWeight = e.data("weight") >= minWeight;
       const matchView = e.data("view") === currentView;
-      e.style("display", visibleEnds && matchWeight && matchView ? "element" : "none");
+      const matchSelection =
+        !activeNodeId || cy.getElementById(activeNodeId).connectedEdges().contains(e);
+      e.style(
+        "display",
+        visibleEnds && matchWeight && matchView && matchSelection ? "element" : "none",
+      );
     });
   }
 
@@ -854,6 +862,7 @@ const roles = (graphData.meta?.roles ??
     cy.nodes().removeClass("labeled");
     activeNodeId = null;
     restorePositions(true);
+    applyFilters();
     cy.fit(undefined, 45);
     cy.center();
   });
