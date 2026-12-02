@@ -42,6 +42,16 @@ y `links`. Cada nodo incluye 10 métricas por 90 min (incluidas `clearances_p90`
 e `interceptions_p90`) y las firmas espaciales `origin_z0..11` / `target_z0..11`
 (rejilla 4×3).
 
+### Fase 2: aprendizaje no supervisado
+
+Sobre las mismas features estandarizadas intra-rol se calcula:
+- **UMAP 2D** (`n_neighbors=10`, `min_dist=0.15`, `metric='cosine'`, `random_state=42`),
+  guardado en `models.umap_clustering.positions`.
+- **KMeans intra-rol** (3 sub-roles por macro-rol, 15 en total) con etiquetas
+  automáticas a partir de los centroides (p. ej. `Full Back · Alta Conducciones / Alta Pases clave`).
+- **Métricas**: Silhouette, Calinski-Harabasz y Purity@5 de clúster, más el
+  Purity@5 de rol del baseline coseno.
+
 `meta.role_axes` define qué ejes del radar son valorables en cada macro-rol:
 los centrales miden despejes e intercepciones (no centros ni tiros), los
 delanteros miden tiros y pases clave (no despejes), etc. El frontend consume
