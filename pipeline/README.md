@@ -1,0 +1,42 @@
+# Pipeline de datos (Fase 1)
+
+Flujo 100 % local y reproducible: **ingesta → features → grafo k-NN → JSON → Astro**.
+
+## Ejecutar
+
+```bash
+python -m venv pipeline/.venv
+pipeline/.venv/Scripts/python.exe -m pip install -r pipeline/requirements.txt
+$env:PYTHONPATH = "pipeline"          # PowerShell
+pipeline/.venv/Scripts/python.exe pipeline/scouting_pipeline.py
+```
+
+También se puede abrir `pipeline/build_graph.ipynb`: cada celda ejecuta una etapa
+del mismo módulo (`scouting_pipeline.py`).
+
+## Configuración
+
+Las variables están al inicio de `scouting_pipeline.py` (y se pueden sobreescribir
+en la celda 1 del notebook):
+
+| Variable | Valor | Significado |
+| --- | --- | --- |
+| `COMPETITION_ID` / `SEASON_ID` | `2` / `27` | Premier League 2015/16 |
+| `MAX_MATCHES` | `None` | `None` = temporada completa; entero = muestreo |
+| `MIN_MINUTES` | `450` | Filtro mínimo de minutos |
+| `K_NEIGHBORS` / `SIM_THRESHOLD` | `4` / `0.45` | Grafo k-NN |
+| `W_STATS` / `W_PATTERNS` | `0.55` / `0.45` | Peso de stats vs. firmas espaciales |
+
+## Macro-roles
+
+`Center Back`, `Full Back`, `Defensive/Central Midfielder`,
+`Attacking Midfielder / Winger`, `Forward`. Porteros excluidos.
+Los laterales y extremos/mediapuntas izquierdos se reflejan en el eje Y (0-80)
+para poder comparar bandas contrarias.
+
+## Salida
+
+`src/data/scouting_graph_data.json` con claves `meta`, `bounds` (por macro-rol),
+`models` (`cosine_baseline`, más modelos futuros marcados como `planned`), `nodes`
+y `links`. Cada nodo incluye 8 métricas por 90 min y las firmas espaciales
+`origin_z0..11` / `target_z0..11` (rejilla 4×3).
