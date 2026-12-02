@@ -32,6 +32,8 @@ const roles = (graphData.meta?.roles ??
         >
           <option value="knn">Grafo k-NN (Similitud Coseno)</option>
           <option value="umap">Proyección UMAP + Clustering</option>
+          <option value="graphsage">GraphSAGE (GNN auto-supervisado)</option>
+          <option value="lightgcn">LightGCN (Grafo bipartito)</option>
         </select>
       </div>
 
@@ -306,6 +308,12 @@ const roles = (graphData.meta?.roles ??
 
   let currentView = "knn";
   let currentColor = "role";
+  const MODEL_KEYS: Record<string, string> = {
+    knn: "cosine_baseline",
+    umap: "umap_clustering",
+    graphsage: "graphsage",
+    lightgcn: "lightgcn",
+  };
 
   const clusterColor = (node: any) =>
     rawData.meta?.cluster_colors?.[String(node.cluster_id)] ?? "#64748b";
@@ -331,15 +339,17 @@ const roles = (graphData.meta?.roles ??
         view: "knn",
       },
     })),
-    ...(rawData.models?.umap_clustering?.links ?? []).map((l: any, idx: number) => ({
-      data: {
-        id: `e-umap-${idx}`,
-        source: String(l.source),
-        target: String(l.target),
-        weight: l.weight,
-        view: "umap",
-      },
-    })),
+    ...["umap", "graphsage", "lightgcn"].flatMap((view) =>
+      (rawData.models?.[MODEL_KEYS[view]]?.links ?? []).map((l: any, idx: number) => ({
+        data: {
+          id: `e-${view}-${idx}`,
+          source: String(l.source),
+          target: String(l.target),
+          weight: l.weight,
+          view,
+        },
+      })),
+    ),
   ];
 
   const cy = cytoscape({
@@ -617,19 +627,21 @@ const roles = (graphData.meta?.roles ??
       .join("");
   }
 
+  const MODEL_LABELS: Record<string, string> = {
+    knn: "Coseno",
+    umap: "UMAP",
+    graphsage: "GraphSAGE",
+    lightgcn: "LightGCN",
+  };
+
   function updateMetrics() {
-    if (currentView === "umap") {
-      const m = rawData.models?.umap_clustering?.metrics ?? {};
-      metricsEl.textContent =
-        `UMAP · Silhouette ${Number(m.silhouette_score).toFixed(3)} · ` +
-        `Calinski-Harabasz ${Number(m.calinski_harabasz).toFixed(1)} · ` +
-        `Purity@5 ${(Number(m.role_purity_at_5) * 100).toFixed(1)}%`;
-    } else {
-      const m = rawData.models?.cosine_baseline?.metrics ?? {};
-      metricsEl.textContent =
-        `Coseno · Purity@5 ${(Number(m.role_purity_at_5) * 100).toFixed(1)}% · ` +
-        `k=${rawData.meta?.k_neighbors ?? 4}`;
-    }
+    const modelKey = MODEL_KEYS[currentView] ?? currentView;
+    const m = rawData.models?.[modelKey]?.metrics ?? {};
+    metricsEl.textContent =
+      `${MODEL_LABELS[currentView] ?? currentView} · ` +
+      `Purity@5 ${(Number(m.purity_at_5) * 100).toFixed(1)}% · ` +
+      `Rol@5 ${(Number(m.role_purity_at_5) * 100).toFixed(1)}% · ` +
+      `Cross-role ${(Number(m.cross_role_neighbor_rate) * 100).toFixed(1)}%`;
   }
 
   function applyColorMode(mode: string) {
@@ -660,14 +672,16 @@ const roles = (graphData.meta?.roles ??
       })
       .update();
 
-    const umapPositions =
-      view === "umap" ? rawData.models?.umap_clustering?.positions ?? {} : null;
+    // Todos los modelos usan el mismo contrato: positions[id] = [x, y].
+    const modelPositions = rawData.models?.[MODEL_KEYS[view]]?.positions ?? {};
     const targets = new Map<string, { x: number; y: number }>();
     cy.nodes().forEach((n: any) => {
-      if (umapPositions) {
-        const pos = umapPositions[n.id()];
+      if (view !== "knn") {
+        const pos = modelPositions[n.id()];
         if (pos) {
-          targets.set(n.id(), { x: Number(pos.x) * 450, y: Number(pos.y) * 450 });
+          const x = Array.isArray(pos) ? Number(pos[0]) : Number(pos.x);
+          const y = Array.isArray(pos) ? Number(pos[1]) : Number(pos.y);
+          targets.set(n.id(), { x: x * 450, y: y * 450 });
         }
       } else {
         // Las posiciones k-NN ya estan en unidades del modelo (no normalizadas).
@@ -709,10 +723,13 @@ const roles = (graphData.meta?.roles ??
 
   function updateViewLabels() {
     const title = document.getElementById("neighbors-title")!;
-    title.textContent =
-      currentView === "umap"
-        ? "Vecinos en proyección UMAP (clic para comparar en radar)"
-        : "Recomendaciones k-NN · coseno (clic para comparar en radar)";
+    const descriptions: Record<string, string> = {
+      knn: "Recomendaciones k-NN · coseno",
+      umap: "Vecinos en proyección UMAP",
+      graphsage: "Vecinos en espacio latente GraphSAGE",
+      lightgcn: "Vecinos en espacio LightGCN (bipartito)",
+    };
+    title.textContent = `${descriptions[currentView] ?? currentView} (clic para comparar en radar)`;
     document.getElementById("p-neighbors")!.dataset.view = currentView;
   }
   updateViewLabels();
@@ -828,7 +845,7 @@ const roles = (graphData.meta?.roles ??
               <strong class="text-slate-200">${item.nodeData.name}</strong>
               <span class="text-slate-500 text-[11px]">(${item.nodeData.team})</span>
             </span>
-            <span class="font-mono text-[#F77F00] font-semibold shrink-0">${pct}% <span class="text-[9px] text-slate-500">${currentView === "umap" ? "UMAP" : "cos"}</span></span>
+            <span class="font-mono text-[#F77F00] font-semibold shrink-0">${pct}% <span class="text-[9px] text-slate-500">${{ knn: "cos", umap: "UMAP", graphsage: "SAGE", lightgcn: "LGC" }[currentView] ?? ""}</span></span>
           </li>
         `;
       })
@@ -904,7 +921,9 @@ const roles = (graphData.meta?.roles ??
   function applyFilters() {
     const selectedPos = posSelect.value;
     const minWeight = parseFloat(simSlider.value);
-    simLabel.textContent = `${Math.round(minWeight * 100)}%`;
+    simSlider.disabled = currentView !== "knn";
+    simLabel.textContent =
+      currentView === "knn" ? `${Math.round(minWeight * 100)}%` : "—";
 
     cy.nodes().forEach((n) => {
       const matchPos =
@@ -914,7 +933,9 @@ const roles = (graphData.meta?.roles ??
 
     cy.edges().forEach((e) => {
       const visibleEnds = e.source().visible() && e.target().visible();
-      const matchWeight = e.data("weight") >= minWeight;
+      // El slider de similitud solo aplica al grafo coseno; en los espacios
+      // latentes los pesos son distancias/similitudes de otra escala.
+      const matchWeight = currentView === "knn" ? e.data("weight") >= minWeight : true;
       const matchView = e.data("view") === currentView;
       const matchSelection =
         !activeNodeId || cy.getElementById(activeNodeId).connectedEdges().contains(e);

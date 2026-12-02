@@ -52,6 +52,25 @@ Sobre las mismas features estandarizadas intra-rol se calcula:
 - **Métricas**: Silhouette, Calinski-Harabasz y Purity@5 de clúster, más el
   Purity@5 de rol del baseline coseno.
 
+### Fase 3: GNN (GraphSAGE + LightGCN)
+
+`gnn_models.py` construye el vector conjunto de cada jugador con las métricas de
+su macro-rol (normalizadas con `bounds.by_role`, relleno neutro 0.5 en las
+ajenas) más las 24 zonas espaciales compartidas, ponderadas 0.55 / 0.45.
+
+- **GraphSAGE**: k-NN base k=10 sobre el vector combinado, SAGEConv 2 capas
+  (64 → 32), ReLU + Dropout 0.2, link prediction auto-supervisado con negative
+  sampling. Sin usar `cluster_id` como etiqueta.
+- **LightGCN**: grafo bipartito 404 jugadores ↔ 10 nodos de métricas (solo las
+  de `role_axes`, enmascaramiento estricto) + 24 nodos espaciales globales;
+  propagación simétrica de 3 capas y BPR loss.
+- Ambos embeddings se evalúan con `purity_at_5`, `role_purity_at_5` y
+  `cross_role_neighbor_rate`, junto a `cosine_baseline` y `umap_clustering`.
+
+Los 4 modelos comparten la misma estructura en el JSON: `status`, `k`, `metrics`,
+`positions` (`{"id": [x, y]}`) y `links`. `meta.metric_glossary` documenta cada
+métrica para la leyenda del frontend.
+
 `meta.role_axes` define qué ejes del radar son valorables en cada macro-rol:
 los centrales miden despejes e intercepciones (no centros ni tiros), los
 delanteros miden tiros y pases clave (no despejes), etc. El frontend consume
