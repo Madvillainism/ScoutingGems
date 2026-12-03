@@ -33,11 +33,13 @@ export interface TeamContext {
   status: string;
 }
 
-export interface ArchetypeMix {
+export interface ArchetypeMixItem {
   id: number;
   label: string;
   prob: number;
 }
+
+export type ArchetypeMix = ArchetypeMixItem;
 
 export interface UnsupervisedGMM {
   algorithm: string;
@@ -101,7 +103,7 @@ export interface PlayerNode {
   context_adjusted_score?: number;
   /** Clustering probabilístico GMM sobre el espacio de características. */
   gmm_cluster_id?: number;
-  archetype_mix?: ArchetypeMix[];
+  archetype_mix?: ArchetypeMixItem[];
   is_hybrid_profile?: boolean;
   mirrored: boolean;
   pass_acc: number;
@@ -116,7 +118,7 @@ export interface PlayerNode {
   interceptions_p90: number;
   [key: `origin_z${number}`]: number;
   [key: `target_z${number}`]: number;
-  [key: string]: string | number | boolean | ArchetypeMix[] | undefined;
+  [key: string]: string | number | boolean | ArchetypeMixItem[] | undefined;
 }
 
 export interface Bounds {

@@ -930,8 +930,7 @@
       }
     },
     "unsupervised_gmm": {
-      "algorithm": "Gaussian Mixture Model (diag)",
-      "n_components": 15,
+      "algorithm": "Gaussian Mixture Model (K=15)",
       "silhouette_cosine": 0.4405,
       "davies_bouldin": 2.9633,
       "nmi_vs_roles": 0.7515
