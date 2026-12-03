@@ -1,10 +1,7 @@
 /** Contrato de datos de Fase 4: scouting_graph_data.json enriquecido. */
 
 export type ModelKey =
-  | "cosine_baseline"
-  | "umap_clustering"
-  | "graphsage"
-  | "lightgcn";
+  "cosine_baseline" | "umap_clustering" | "graphsage" | "lightgcn";
 
 export type LeagueId = "ENG-PL" | "ENG-CH" | "ESP-LL2" | string;
 
@@ -52,6 +49,8 @@ export interface ModelMetrics {
   purity_at_5: number;
   role_purity_at_5: number;
   cross_role_neighbor_rate: number;
+  /** Fraccion de vecinos top-5 de otra competicion (PL <-> CH). */
+  cross_league_neighbor_rate?: number;
 }
 
 export interface GraphLink {
@@ -76,14 +75,16 @@ export interface PlayerNode {
   y: number;
   name: string;
   team: string;
-  league_id: LeagueId;
+  league_id: "ENG-PL" | "ENG-CH" | LeagueId;
   position: string;
   role: string;
   cluster_id: number;
   cluster_label: string;
   minutes: number;
-  team_strength_index: number;
-  context_adjusted_score: number;
+  /** Distribucion 4x3 transferida desde arquetipos de PL (sin tracking XY de CH). */
+  spatial_imputed?: boolean;
+  team_strength_index?: number;
+  context_adjusted_score?: number;
   mirrored: boolean;
   pass_acc: number;
   passes_p90: number;
@@ -114,7 +115,13 @@ export interface ScoutingMeta {
   roles: string[];
   role_colors: Record<string, string>;
   cluster_colors: Record<string, string>;
-  clusters?: Array<{ id: number; role: string; label: string; color: string; size: number }>;
+  clusters?: Array<{
+    id: number;
+    role: string;
+    label: string;
+    color: string;
+    size: number;
+  }>;
   axes: RoleAxis[];
   role_axes: Record<string, RoleAxis[]>;
   weights?: { stats: number; patterns: number };
@@ -126,7 +133,10 @@ export interface ScoutingMeta {
 
 export interface ScoutingData {
   meta: ScoutingMeta;
-  bounds: { by_role: Record<string, Record<string, Bounds>>; global: Record<string, Bounds> };
+  bounds: {
+    by_role: Record<string, Record<string, Bounds>>;
+    global: Record<string, Bounds>;
+  };
   models: Record<ModelKey, ModelData>;
   nodes: PlayerNode[];
   links: GraphLink[];

@@ -66,9 +66,11 @@
       }
       const player = data.nodes.find((n) => n.id === id);
       if (!player) return;
+      const league = player.league_id === "ENG-PL" ? "PL" : player.league_id === "ENG-CH" ? "CH" : player.league_id;
       tooltip.innerHTML =
         `<strong class="text-[#95BFE5]">${player.name}</strong><br>` +
-        `<span class="text-slate-400">${player.team} · ${player.role}</span>`;
+        `<span class="text-slate-400">${player.team} · ${player.role}</span><br>` +
+        `<span class="text-slate-500">${league}${player.spatial_imputed ? " · (XY est.)" : ""}</span>`;
       tooltip.classList.remove("hidden");
       const rect = wrapper.getBoundingClientRect();
       tooltip.style.left = `${Math.min(point.x + 14, rect.width - 245)}px`;
