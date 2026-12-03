@@ -32,7 +32,13 @@ const base = import.meta.env.BASE_URL;
     <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-[#38BDF8]"></i><span id="radar-legend-p2"></span></span>
   </div>
 
-  <div id="inspector-maps" class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5"></div>
+  <div class="flex flex-wrap items-center gap-2 mt-5">
+    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold mr-1">Capa espacial</span>
+    <button type="button" data-layer="origin" class="spatial-tab px-3 py-1.5 rounded-lg text-xs bg-[#670E36] text-white">Origen de Acción</button>
+    <button type="button" data-layer="target" class="spatial-tab px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300">Destino / Progresión</button>
+    <button type="button" data-layer="diff" class="spatial-tab px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed" disabled title="Selecciona un jugador comparado para activar el diferencial">Diferencial 1v1 (A − B)</button>
+  </div>
+  <div id="inspector-maps" class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-3"></div>
 
   <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-800 pt-3 text-[11px] text-slate-400">
     <span class="font-semibold text-[#95BFE5]">Leyenda de zonas de acción (4×3)</span>
@@ -114,7 +120,7 @@ const base = import.meta.env.BASE_URL;
     const ctx = data.meta.team_context[p.team];
     const league = data.meta.leagues[p.league_id];
     const tsi = p.team_strength_index ?? ctx?.team_strength_index ?? 0.5;
-    const archetype = p.archetype_mix?.[0];
+    const mix = p.archetype_mix ?? [];
     const accent = compare ? "border-[#38BDF8]/60" : "border-slate-800";
     return `
       <div class="bg-slate-900/70 rounded-xl border ${accent} p-4">
@@ -140,7 +146,27 @@ const base = import.meta.env.BASE_URL;
           <span class="text-slate-400">Context-adjusted</span>
           <span class="font-mono ${compare ? "text-[#38BDF8]" : "text-[#F77F00]"}">${(p.context_adjusted_score ?? 0).toFixed(3)}</span>
         </div>
-        ${archetype ? `<div class="mt-2 text-[10px] text-slate-500 truncate" title="${archetype.label}">Arquetipo GMM: ${archetype.label.split(" · ").pop()} (${(archetype.prob * 100).toFixed(0)}%)</div>` : ""}
+        ${mix.length ? `
+          <div class="mt-3 border-t border-slate-800 pt-2">
+            <div class="flex items-center justify-between text-[10px] text-slate-400 mb-1.5">
+              <span class="font-semibold">Perfil de Arquetipos (GMM)</span>
+              ${p.is_hybrid_profile || mix.length > 1 ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">PERFIL HÍBRIDO</span>' : ""}
+            </div>
+            ${mix
+              .map(
+                (item) => `
+                <div class="mb-1.5">
+                  <div class="flex items-baseline justify-between gap-2 text-[10px]">
+                    <span class="truncate text-slate-300" title="${item.label}">${item.label.split(" · ").pop()}</span>
+                    <span class="font-mono shrink-0 ${compare ? "text-[#38BDF8]" : "text-[#F77F00]"}">${(item.prob * 100).toFixed(0)}%</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-slate-800 mt-0.5 overflow-hidden">
+                    <div class="h-full ${compare ? "bg-[#38BDF8]" : "bg-[#F77F00]"}" style="width:${(item.prob * 100).toFixed(0)}%"></div>
+                  </div>
+                </div>`,
+              )
+              .join("")}
+          </div>` : ""}
         <div class="flex gap-1 mt-2">
           ${p.spatial_imputed ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#F77F00]/20 text-[#F77F00]">PRIOR XY</span>' : ""}
           ${p.is_hybrid_profile ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">PERFIL HÍBRIDO GMM</span>' : ""}
@@ -216,49 +242,144 @@ const base = import.meta.env.BASE_URL;
     radarEl.innerHTML = svg;
   }
 
-  function heatColor(value: number, max: number): string {
-    const t = max ? value / max : 0;
-    const r = Math.round(103 + t * 72);
-    const g = Math.round(14 + t * 177);
-    const b = Math.round(54 + t * 175);
-    return `rgb(${r},${g},${b})`;
+  type SpatialLayer = "origin" | "target" | "diff";
+  let spatialLayer: SpatialLayer = "origin";
+  const spatialTabs = [...document.querySelectorAll<HTMLButtonElement>(".spatial-tab")];
+
+  function updateSpatialTabs(hasCompare: boolean) {
+    spatialTabs.forEach((tab) => {
+      const layer = tab.dataset.layer as SpatialLayer;
+      const active = layer === spatialLayer;
+      tab.className = `spatial-tab px-3 py-1.5 rounded-lg text-xs ${
+        active ? "bg-[#670E36] text-white" : "bg-slate-800 text-slate-300"
+      }`;
+      tab.disabled = layer === "diff" && !hasCompare;
+    });
+  }
+  spatialTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      if (tab.disabled) return;
+      spatialLayer = tab.dataset.layer as SpatialLayer;
+      render();
+    });
+  });
+
+  /** Escala térmica continua: frío azul transparente → ámbar → rojo intenso. */
+  function heatColor(t: number): string {
+    const stops: Array<[number, number, number, number, number]> = [
+      [0, 30, 58, 138, 0.16],
+      [0.35, 14, 165, 233, 0.7],
+      [0.65, 245, 158, 11, 0.86],
+      [1, 220, 38, 38, 0.95],
+    ];
+    const x = Math.max(0, Math.min(1, t));
+    let a = stops[0];
+    let b = stops[stops.length - 1];
+    for (let i = 0; i < stops.length - 1; i++) {
+      if (x >= stops[i][0] && x <= stops[i + 1][0]) {
+        a = stops[i];
+        b = stops[i + 1];
+        break;
+      }
+    }
+    const k = (x - a[0]) / (b[0] - a[0] || 1);
+    const mix = (j: number) => Math.round(a[j] + (b[j] - a[j]) * k);
+    return `rgba(${mix(1)},${mix(2)},${mix(3)},${(a[4] + (b[4] - a[4]) * k).toFixed(2)})`;
   }
 
-  function renderMaps(player: PlayerNode) {
-    const maps = [
-      { key: "Origen de acción", prefix: "origin_z" as const },
-      { key: "Destino de acción", prefix: "target_z" as const },
-    ];
-    mapsEl.innerHTML = maps
-      .map(({ key, prefix }) => {
-        const values = Array.from({ length: 12 }, (_, i) => Number(player[`${prefix}${i}`] ?? 0));
-        const max = Math.max(...values, 0.001);
-        const cells = values
-          .map((value, i) => {
-            const col = Math.floor(i / 3);
-            const row = i % 3;
-            return `<div title="${key} z${i}: ${(value * 100).toFixed(1)}%" style="grid-column:${col + 1};grid-row:${row + 1};background:${heatColor(value, max)}" class="flex items-center justify-center text-[9px] text-white/80 border border-slate-900/60">${(value * 100).toFixed(0)}</div>`;
-          })
-          .join("");
-        return `
-          <div class="bg-slate-900/60 rounded-xl border border-slate-800 p-3">
-            <div class="flex items-center justify-between text-xs mb-2">
-              <span class="font-semibold">${key}</span>
-              <span class="text-slate-500">4 × 3 · ataque →</span>
-            </div>
-            <div class="grid grid-cols-4 grid-rows-3 gap-1 h-40">${cells}</div>
-            ${player.mirrored ? '<p class="mt-2 text-[10px] text-[#F77F00]">Simetría especular aplicada (banda izquierda)</p>' : ""}
-          </div>`;
-      })
-      .join("");
+  function spatialValues(p: PlayerNode, prefix: "origin_z" | "target_z"): number[] {
+    return Array.from({ length: 12 }, (_, i) => Number(p[`${prefix}${i}`] ?? 0));
+  }
 
-    if (player.spatial_imputed) {
-      mapsEl.innerHTML += `
-        <div class="md:col-span-2 border border-dashed border-[#F77F00]/60 rounded-lg px-3 py-2 text-[11px] text-slate-400 bg-[#F77F00]/5"
-             title="Las métricas /90 son reales de EFL Championship 2015/16; las 24 zonas 4x3 se transfirieron desde los 5 arquetipos de rol más cercanos de la Premier League (sin tracking XY histórico en Tier 2).">
-          ⓘ Distribución espacial estimada por arquetipo de rol (Tier 2 EFL — sin tracking XY histórico)
-        </div>`;
+  /** Campo reglamentario StatsBomb (120×80) con heatmap 4×3 suavizado. */
+  function renderPitch(values: number[], title: string, uid: number, diff = false): string {
+    const max = Math.max(...values.map((v) => Math.abs(v)), 1e-6);
+    const rowHeight = 80 / 3;
+    const rects: string[] = [];
+    const labels: string[] = [];
+    values.forEach((value, i) => {
+      const row = Math.floor(i / 4);
+      const col = i % 4;
+      const t = Math.abs(value) / max;
+      const color = diff
+        ? value >= 0
+          ? `rgba(34,211,238,${(0.18 + 0.72 * t).toFixed(2)})`
+          : `rgba(217,70,239,${(0.18 + 0.72 * t).toFixed(2)})`
+        : heatColor(t);
+      rects.push(
+        `<rect x="${col * 30}" y="${(row * rowHeight).toFixed(2)}" width="30" height="${rowHeight.toFixed(2)}" fill="${color}" stroke="rgba(255,255,255,0.10)" stroke-width="0.2" />`,
+      );
+      const label =
+        diff && t >= 0.25
+          ? `${value >= 0 ? "+" : ""}${(value * 100).toFixed(0)}`
+          : !diff && value >= 0.05
+            ? `${(value * 100).toFixed(1)}%`
+            : "";
+      if (label) {
+        labels.push(
+          `<text x="${col * 30 + 15}" y="${(row * rowHeight + rowHeight / 2 + 1).toFixed(2)}" text-anchor="middle" fill="#f8fafc" font-size="2.9" font-weight="600">${label}</text>`,
+        );
+      }
+    });
+
+    const lines = `
+      <rect x="0.4" y="0.4" width="119.2" height="79.2" />
+      <line x1="60" y1="0.4" x2="60" y2="79.6" />
+      <circle cx="60" cy="40" r="9.15" />
+      <circle cx="60" cy="40" r="0.45" fill="rgba(255,255,255,0.5)" stroke="none" />
+      <rect x="0.4" y="20.16" width="16.1" height="39.68" />
+      <rect x="103.5" y="20.16" width="16.1" height="39.68" />
+      <rect x="0.4" y="30.34" width="5.1" height="19.32" />
+      <rect x="114.5" y="30.34" width="5.1" height="19.32" />
+      <circle cx="11" cy="40" r="0.4" fill="rgba(255,255,255,0.5)" stroke="none" />
+      <circle cx="109" cy="40" r="0.4" fill="rgba(255,255,255,0.5)" stroke="none" />`;
+
+    return `
+      <div class="bg-slate-900/60 rounded-xl border border-slate-800 p-3">
+        <div class="flex items-center justify-between text-xs mb-2">
+          <span class="font-semibold">${title}</span>
+          <span class="text-slate-500">120 × 80 · 4 × 3</span>
+        </div>
+        <svg viewBox="0 0 120 80" class="w-full h-auto rounded-lg bg-[#0b1120]" role="img" aria-label="${title}">
+          <defs><filter id="heat-blur-${uid}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.85" /></filter></defs>
+          <rect width="120" height="80" fill="#0b1120" />
+          <g filter="url(#heat-blur-${uid})">${rects.join("")}</g>
+          <g>${labels.join("")}</g>
+          <g stroke="rgba(255,255,255,0.30)" stroke-width="0.32" fill="none">${lines}</g>
+          <text x="117" y="78.2" text-anchor="end" fill="#95BFE5" font-size="2.6" font-weight="600">ATAQUE →</text>
+        </svg>
+      </div>`;
+  }
+
+  function renderSpatial(player: PlayerNode, compare?: PlayerNode) {
+    updateSpatialTabs(!!compare);
+    const banner = player.spatial_imputed
+      ? `<div class="md:col-span-2 border border-dashed border-[#F77F00]/60 rounded-lg px-3 py-2 text-[11px] text-slate-400 bg-[#F77F00]/5"
+              title="Las métricas /90 son reales de EFL Championship 2015/16; las 24 zonas 4x3 se transfirieron desde los 5 arquetipos de rol más cercanos de la Premier League (sin tracking XY histórico en Tier 2).">
+          ⓘ Mapa de calor estimado por arquetipo de rol (Tier 2 EFL — sin tracking XY histórico)
+        </div>`
+      : "";
+
+    if (spatialLayer === "diff" && compare) {
+      const a = spatialValues(player, "origin_z");
+      const b = spatialValues(compare, "origin_z");
+      const diff = a.map((v, i) => v - b[i]);
+      mapsEl.innerHTML =
+        renderPitch(a, `${player.name} · Origen`, 1) +
+        renderPitch(b, `${compare.name} · Origen`, 2) +
+        `<div class="md:col-span-2">${renderPitch(diff, "Diferencial 1v1 (A − B) · cian A / magenta B", 3, true)}</div>` +
+        banner;
+      return;
     }
+
+    const prefix = spatialLayer === "origin" ? "origin_z" : "target_z";
+    const title = spatialLayer === "origin" ? "Origen de acción" : "Destino / Progresión";
+    mapsEl.innerHTML =
+      `<div class="md:col-span-2">${renderPitch(spatialValues(player, prefix), `${player.name} · ${title}`, 1)}</div>` +
+      (player.mirrored
+        ? '<div class="md:col-span-2 text-[10px] text-[#F77F00]">Simetría especular aplicada (banda izquierda)</div>'
+        : "") +
+      banner;
   }
 
   function renderNeighbors(player: PlayerNode) {
@@ -270,6 +391,7 @@ const base = import.meta.env.BASE_URL;
         const hybrid = other.role !== player.role;
         const jump = isCategoryJump(data, player, other);
         const crossLeague = isCrossLeague(player, other);
+        const topArchetype = other.archetype_mix?.[0];
         return `
           <button type="button" data-compare="${other.id}" class="text-left bg-slate-900/70 hover:bg-slate-800 rounded-lg border border-slate-800 p-3 transition">
             <div class="flex items-center justify-between gap-2">
@@ -277,6 +399,7 @@ const base = import.meta.env.BASE_URL;
               <span class="font-mono text-[#F77F00] shrink-0">${pct(link.weight)}</span>
             </div>
             <div class="text-[11px] text-slate-400 truncate">${other.team} · TSI ${(other.team_strength_index ?? 0.5).toFixed(2)} · ${leagueName(data, other)}${crossLeague ? " · " + other.league_id : ""}</div>
+            ${topArchetype ? `<div class="text-[10px] text-slate-500 truncate" title="${topArchetype.label}">${(topArchetype.prob * 100).toFixed(0)}% ${topArchetype.label.split(" · ").pop()}</div>` : ""}
             <div class="flex gap-1 mt-1">
               ${hybrid ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#F77F00]/20 text-[#F77F00]">HÍBRIDO</span>' : ""}
               ${jump ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">SALTO DE CATEGORÍA</span>' : ""}
@@ -305,6 +428,7 @@ const base = import.meta.env.BASE_URL;
       contextEl.innerHTML = "";
       mapsEl.innerHTML = "";
       neighborsEl.innerHTML = "";
+      updateSpatialTabs(false);
       compareNameEl.classList.add("hidden");
       radarLegend.classList.add("hidden");
       return;
@@ -328,7 +452,8 @@ const base = import.meta.env.BASE_URL;
     }
     renderContext(player, compare);
     renderRadar(player, compare, state.contextMode);
-    renderMaps(player);
+    if (!compare && spatialLayer === "diff") spatialLayer = "origin";
+    renderSpatial(player, compare);
     renderNeighbors(player);
   }
 
