@@ -111,12 +111,29 @@ const modelKeys = Object.keys(data.models);
   }
 
   modelSelect.addEventListener("change", () => scoutingState.set("activeModel", modelSelect.value as ModelKey));
-  search.addEventListener("input", () => scoutingState.set("searchQuery", search.value));
-  search.addEventListener("change", () => {
-    const found = data.nodes.find(
-      (n) => n.name.toLowerCase() === search.value.trim().toLowerCase(),
-    );
-    if (found) scoutingState.set("selectedPlayerId", found.id);
+  function activateFromSearch(force = false) {
+    const query = search.value.trim().toLowerCase();
+    if (!query) return;
+    const exact = data.nodes.find((n) => n.name.toLowerCase() === query);
+    if (exact) {
+      scoutingState.set("selectedPlayerId", exact.id);
+      return;
+    }
+    const matches = data.nodes.filter((n) => n.name.toLowerCase().includes(query));
+    // Al escribir solo activa coincidencia única; al confirmar (Enter/blur)
+    // activa el primer resultado aunque haya varios.
+    if (matches.length === 1 || (force && matches.length > 0)) {
+      scoutingState.set("selectedPlayerId", matches[0].id);
+    }
+  }
+
+  search.addEventListener("input", () => {
+    scoutingState.set("searchQuery", search.value);
+    activateFromSearch();
+  });
+  search.addEventListener("change", () => activateFromSearch(true));
+  search.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") activateFromSearch(true);
   });
   league.addEventListener("change", () => scoutingState.set("leagueFilter", league.value as "ALL" | "ENG-PL" | "ENG-CH"));
   role.addEventListener("change", () => scoutingState.set("roleFilter", role.value));

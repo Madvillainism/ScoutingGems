@@ -32,16 +32,23 @@ export interface NeighborLink extends GraphLink {
   other: number;
 }
 
+/** Los enlaces re-entrenados pueden repetir un par; se conserva el mayor peso. */
 export function neighborsOf(data: ScoutingData, model: ModelKey, id: number): NeighborLink[] {
-  return getModel(data, model)
-    .links.filter((l) => l.source === id || l.target === id)
-    .map((l) => ({
-      source: l.source,
-      target: l.target,
-      weight: l.weight,
-      other: l.source === id ? l.target : l.source,
-    }))
-    .sort((a, b) => b.weight - a.weight);
+  const best = new Map<number, NeighborLink>();
+  for (const link of getModel(data, model).links) {
+    if (link.source !== id && link.target !== id) continue;
+    const other = link.source === id ? link.target : link.source;
+    const previous = best.get(other);
+    if (!previous || link.weight > previous.weight) {
+      best.set(other, {
+        source: link.source,
+        target: link.target,
+        weight: link.weight,
+        other,
+      });
+    }
+  }
+  return [...best.values()].sort((a, b) => b.weight - a.weight);
 }
 
 export function hybridIds(data: ScoutingData, model: ModelKey): Set<number> {

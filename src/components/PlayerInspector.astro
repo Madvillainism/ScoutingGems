@@ -22,7 +22,7 @@ import MetricLegendTab from "./MetricLegendTab.astro";
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mt-5">
     <div id="inspector-context" class="lg:col-span-1 space-y-3"></div>
     <div class="lg:col-span-2 flex justify-center bg-slate-900/60 rounded-xl border border-slate-800 p-2">
-      <svg id="inspector-radar" viewBox="0 0 360 300" class="w-full max-w-[420px] h-auto"></svg>
+      <svg id="inspector-radar" viewBox="0 0 460 320" class="w-full max-w-[520px] h-auto"></svg>
     </div>
   </div>
 
@@ -102,9 +102,22 @@ import MetricLegendTab from "./MetricLegendTab.astro";
     return Math.max(0, Math.min(1, raw * contextMultiplier(data, player)));
   }
 
+  const SHORT_LABELS: Record<string, string> = {
+    pass_acc: "Prec. pase",
+    passes_p90: "Pases/90",
+    prog_passes_p90: "Pases prog.",
+    crosses_p90: "Centros",
+    key_passes_p90: "Pases clave",
+    carries_p90: "Conducciones",
+    def_actions_p90: "Acc. def.",
+    shots_p90: "Tiros",
+    clearances_p90: "Despejes",
+    interceptions_p90: "Intercep.",
+  };
+
   function renderRadar(player: PlayerNode, compare: PlayerNode | undefined, mode: string) {
     const axes = data.meta.role_axes[player.role] ?? [];
-    const cx = 180, cy = 150, radius = 98;
+    const cx = 230, cy = 150, radius = 96;
     const point = (i: number, ratio: number) => {
       const angle = (Math.PI * 2 * i) / axes.length - Math.PI / 2;
       return { x: cx + radius * ratio * Math.cos(angle), y: cy + radius * ratio * Math.sin(angle) };
@@ -122,7 +135,8 @@ import MetricLegendTab from "./MetricLegendTab.astro";
       const label = point(i, 1.2);
       const anchor = label.x < cx - 12 ? "end" : label.x > cx + 12 ? "start" : "middle";
       svg += `<line x1="${cx}" y1="${cy}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}" stroke="#334155" />`;
-      svg += `<text x="${label.x.toFixed(1)}" y="${label.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9">${data.meta.metric_glossary[axis.key]?.label ?? axis.label}</text>`;
+      const labelText = SHORT_LABELS[axis.key] ?? data.meta.metric_glossary[axis.key]?.label ?? axis.label;
+      svg += `<text x="${label.x.toFixed(1)}" y="${label.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="10">${labelText}</text>`;
     });
     const polygon = (p: PlayerNode, fill: string, stroke: string) => {
       const pts = axes.map((axis, i) => {
