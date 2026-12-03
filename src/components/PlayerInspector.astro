@@ -1,5 +1,7 @@
 ---
 import MetricLegendTab from "./MetricLegendTab.astro";
+
+const base = import.meta.env.BASE_URL;
 ---
 
 <section class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4 md:p-6">
@@ -44,6 +46,31 @@ import MetricLegendTab from "./MetricLegendTab.astro";
     <span>ⓘ = distribución estimada (prior XY)</span>
   </div>
 
+  <div id="inspector-figures" class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-4">
+    <figure class="bg-slate-900/60 rounded-xl border border-slate-800 p-3">
+      <img
+        src={`${base}/figures/spatial_4x3_pl_sample.png`}
+        alt="Mapa de calor 4x3 de origen y destino de acción de un jugador de Premier League con tracking real StatsBomb"
+        class="w-full h-auto rounded-lg"
+        loading="lazy"
+      />
+      <figcaption class="mt-2 text-[11px] text-slate-400">
+        Premier League · tracking XY real de StatsBomb (ejemplo)
+      </figcaption>
+    </figure>
+    <figure class="bg-slate-900/60 rounded-xl border border-slate-800 p-3">
+      <img
+        src={`${base}/figures/spatial_4x3_ch_prior_sample.png`}
+        alt="Mapa de calor 4x3 con prior espacial transferido por arquetipo de rol para un jugador de Championship"
+        class="w-full h-auto rounded-lg"
+        loading="lazy"
+      />
+      <figcaption class="mt-2 text-[11px] text-slate-400">
+        EFL Championship · prior espacial por arquetipo de rol (ejemplo)
+      </figcaption>
+    </figure>
+  </div>
+
   <div class="mt-6">
     <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">
       Recomendaciones Top-5 del modelo activo
@@ -83,16 +110,18 @@ import MetricLegendTab from "./MetricLegendTab.astro";
 
   clearCompare.addEventListener("click", () => scoutingState.set("comparePlayerId", null));
 
-  function renderContext(player: PlayerNode) {
-    const ctx = data.meta.team_context[player.team];
-    const league = data.meta.leagues[player.league_id];
-    const tsi = player.team_strength_index ?? ctx?.team_strength_index ?? 0.5;
-    contextEl.innerHTML = `
-      <div class="bg-slate-900/70 rounded-xl border border-slate-800 p-4">
+  function contextCard(p: PlayerNode, compare: boolean): string {
+    const ctx = data.meta.team_context[p.team];
+    const league = data.meta.leagues[p.league_id];
+    const tsi = p.team_strength_index ?? ctx?.team_strength_index ?? 0.5;
+    const archetype = p.archetype_mix?.[0];
+    const accent = compare ? "border-[#38BDF8]/60" : "border-slate-800";
+    return `
+      <div class="bg-slate-900/70 rounded-xl border ${accent} p-4">
         <div class="flex items-start justify-between gap-2">
           <div>
-            <div class="text-sm font-semibold">${player.team}</div>
-            <div class="text-[11px] text-slate-400">${league?.name ?? player.league_id} · Tier ${ctx?.tier ?? league?.tier ?? "?"}</div>
+            <div class="text-sm font-semibold ${compare ? "text-[#38BDF8]" : ""}">${p.name}${compare ? " · comparado" : ""}</div>
+            <div class="text-[11px] text-slate-400">${league?.name ?? p.league_id} · Tier ${ctx?.tier ?? league?.tier ?? "?"} · ${p.role}</div>
           </div>
           <span class="text-[10px] px-2 py-1 rounded-full bg-slate-800 text-slate-300">${ctx?.status ?? "—"}</span>
         </div>
@@ -104,14 +133,23 @@ import MetricLegendTab from "./MetricLegendTab.astro";
         <div class="mt-3">
           <div class="flex justify-between text-[10px] text-slate-500"><span>Team Strength Index</span><span class="font-mono">${tsi.toFixed(2)}</span></div>
           <div class="h-2 rounded-full bg-slate-800 mt-1 overflow-hidden">
-            <div class="h-full bg-[#95BFE5]" style="width:${(tsi * 100).toFixed(0)}%"></div>
+            <div class="h-full ${compare ? "bg-[#38BDF8]" : "bg-[#95BFE5]"}" style="width:${(tsi * 100).toFixed(0)}%"></div>
           </div>
         </div>
         <div class="flex justify-between mt-3 text-xs border-t border-slate-800 pt-2">
           <span class="text-slate-400">Context-adjusted</span>
-          <span class="font-mono text-[#F77F00]">${(player.context_adjusted_score ?? 0).toFixed(3)}</span>
+          <span class="font-mono ${compare ? "text-[#38BDF8]" : "text-[#F77F00]"}">${(p.context_adjusted_score ?? 0).toFixed(3)}</span>
+        </div>
+        ${archetype ? `<div class="mt-2 text-[10px] text-slate-500 truncate" title="${archetype.label}">Arquetipo GMM: ${archetype.label.split(" · ").pop()} (${(archetype.prob * 100).toFixed(0)}%)</div>` : ""}
+        <div class="flex gap-1 mt-2">
+          ${p.spatial_imputed ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#F77F00]/20 text-[#F77F00]">PRIOR XY</span>' : ""}
+          ${p.is_hybrid_profile ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">PERFIL HÍBRIDO GMM</span>' : ""}
         </div>
       </div>`;
+  }
+
+  function renderContext(player: PlayerNode, compare?: PlayerNode) {
+    contextEl.innerHTML = contextCard(player, false) + (compare ? contextCard(compare, true) : "");
   }
 
   // Ambos poligonos se normalizan con los bounds del rol del jugador principal
@@ -288,7 +326,7 @@ import MetricLegendTab from "./MetricLegendTab.astro";
       legendP1.textContent = player.name;
       legendP2.textContent = compare.name;
     }
-    renderContext(player);
+    renderContext(player, compare);
     renderRadar(player, compare, state.contextMode);
     renderMaps(player);
     renderNeighbors(player);
