@@ -45,7 +45,7 @@ import PlayerInspector from "../components/PlayerInspector.astro";
     .find((n) => !!n);
   if (!player) {
     player = [...data.nodes].sort(
-      (a, b) => b.context_adjusted_score - a.context_adjusted_score,
+      (a, b) => (b.context_adjusted_score ?? 0) - (a.context_adjusted_score ?? 0),
     )[0];
   }
   if (player) scoutingState.set("selectedPlayerId", player.id);

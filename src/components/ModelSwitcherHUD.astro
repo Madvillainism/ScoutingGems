@@ -54,6 +54,13 @@ const modelKeys = Object.keys(data.models);
       <button id="hud-raw" type="button" class="px-3 py-1 rounded-md">Métricas puras /90</button>
       <button id="hud-adjusted" type="button" class="px-3 py-1 rounded-md">Ajustado por TSI</button>
     </div>
+    <button
+      id="hud-theme"
+      type="button"
+      class="ml-auto bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-1.5 rounded-lg cursor-pointer"
+    >
+      Modo claro
+    </button>
     <span id="hud-status" class="text-slate-500"></span>
     <span id="hud-counts" class="text-slate-500 font-mono"></span>
   </div>
@@ -75,6 +82,20 @@ const modelKeys = Object.keys(data.models);
   const metricsEl = document.getElementById("hud-metrics")!;
   const statusEl = document.getElementById("hud-status")!;
   const countsEl = document.getElementById("hud-counts")!;
+  const themeBtn = document.getElementById("hud-theme") as HTMLButtonElement;
+
+  let theme: "dark" | "light" =
+    localStorage.getItem("scouting-theme") === "light" ? "light" : "dark";
+  function applyTheme() {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("scouting-theme", theme);
+    themeBtn.textContent = theme === "dark" ? "Modo claro" : "Modo oscuro";
+    window.dispatchEvent(new Event("themechange"));
+  }
+  themeBtn.addEventListener("click", () => {
+    theme = theme === "dark" ? "light" : "dark";
+    applyTheme();
+  });
 
   const datalist = document.getElementById("hud-players")!;
   datalist.innerHTML = data.nodes
@@ -156,6 +177,7 @@ const modelKeys = Object.keys(data.models);
   countsEl.textContent =
     `${data.nodes.length} Total · ${byLeague("ENG-PL")} PL · ${byLeague("ENG-CH")} CH`;
 
+  applyTheme();
   renderMetrics();
   renderMode();
   renderStatus();
