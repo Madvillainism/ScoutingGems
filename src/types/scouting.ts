@@ -33,6 +33,20 @@ export interface TeamContext {
   status: string;
 }
 
+export interface ArchetypeMix {
+  id: number;
+  label: string;
+  prob: number;
+}
+
+export interface UnsupervisedGMM {
+  algorithm: string;
+  n_components: number;
+  silhouette_cosine: number;
+  davies_bouldin: number;
+  nmi_vs_roles: number;
+}
+
 export interface MetricDefinition {
   label: string;
   unit: string;
@@ -85,6 +99,10 @@ export interface PlayerNode {
   spatial_imputed?: boolean;
   team_strength_index?: number;
   context_adjusted_score?: number;
+  /** Clustering probabilístico GMM sobre el espacio de características. */
+  gmm_cluster_id?: number;
+  archetype_mix?: ArchetypeMix[];
+  is_hybrid_profile?: boolean;
   mirrored: boolean;
   pass_acc: number;
   passes_p90: number;
@@ -98,7 +116,7 @@ export interface PlayerNode {
   interceptions_p90: number;
   [key: `origin_z${number}`]: number;
   [key: `target_z${number}`]: number;
-  [key: string]: string | number | boolean;
+  [key: string]: string | number | boolean | ArchetypeMix[] | undefined;
 }
 
 export interface Bounds {
@@ -128,6 +146,7 @@ export interface ScoutingMeta {
   leagues: Record<LeagueId, League>;
   team_context: Record<string, TeamContext>;
   metric_glossary: Record<string, MetricDefinition>;
+  unsupervised_gmm?: UnsupervisedGMM;
   [key: string]: unknown;
 }
 

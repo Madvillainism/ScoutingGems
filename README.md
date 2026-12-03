@@ -38,7 +38,7 @@ El pipeline de datos vive dentro del repositorio y regenera el JSON consumido po
 1. **Fase 1** — ingesta, ingeniería de características, grafo k-NN y exportación JSON.
 2. **Fase 2** — UMAP + KMeans intra-rol para descubrir sub-roles tácticos.
 3. **Fase 3** — GraphSAGE auto-supervisado y LightGCN bipartito; `purity@5`, `role_purity@5` y `cross_role_neighbor_rate`.
-4. **Fase 4** — contexto competitivo Fjelstul, ingesta de Championship, `cross_league_neighbor_rate`, store reactivo, motor Canvas 2D e inspector táctico.
+4. **Fase 4** — contexto competitivo Fjelstul, ingesta de Championship, `cross_league_neighbor_rate`, store reactivo, motor Canvas 2D e inspector táctico. Se añadió un **GMM (K=15)** sobre el espacio latente (`gmm_cluster_id`, `archetype_mix`, `is_hybrid_profile`) y figuras de ocupación 4×3 generadas con `mplsoccer` en `src/data/figures_tfm/` y servidas desde `public/figures/`.
 
 ## Comandos
 
