@@ -25,6 +25,10 @@ import MetricLegendTab from "./MetricLegendTab.astro";
       <svg id="inspector-radar" viewBox="0 0 460 320" class="w-full max-w-[520px] h-auto"></svg>
     </div>
   </div>
+  <div id="radar-legend" class="hidden mt-2 flex-wrap items-center justify-center gap-4 text-[11px] text-slate-400">
+    <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-[#F77F00]"></i><span id="radar-legend-p1"></span></span>
+    <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-[#38BDF8]"></i><span id="radar-legend-p2"></span></span>
+  </div>
 
   <div id="inspector-maps" class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5"></div>
 
@@ -59,7 +63,6 @@ import MetricLegendTab from "./MetricLegendTab.astro";
     leagueName,
     loadData,
     neighborsOf,
-    normalizeMetric,
     pct,
   } from "../lib/data";
   import { scoutingState } from "../lib/scoutingState";
@@ -74,6 +77,9 @@ import MetricLegendTab from "./MetricLegendTab.astro";
   const neighborsEl = document.getElementById("inspector-neighbors")!;
   const clearCompare = document.getElementById("inspector-compare-clear") as HTMLButtonElement;
   const compareNameEl = document.getElementById("inspector-compare-name")!;
+  const radarLegend = document.getElementById("radar-legend")!;
+  const legendP1 = document.getElementById("radar-legend-p1")!;
+  const legendP2 = document.getElementById("radar-legend-p2")!;
 
   clearCompare.addEventListener("click", () => scoutingState.set("comparePlayerId", null));
 
@@ -108,10 +114,14 @@ import MetricLegendTab from "./MetricLegendTab.astro";
       </div>`;
   }
 
-  function radarValue(player: PlayerNode, key: string, mode: string): number {
-    const raw = normalizeMetric(player, key as never, data);
+  // Ambos poligonos se normalizan con los bounds del rol del jugador principal
+  // para que la superposicion 1v1 sea comparable aunque tengan distinto rol.
+  function radarValueFor(p: PlayerNode, key: string, role: string, mode: string): number {
+    const bounds = data.bounds.by_role[role]?.[key] ?? { min: 0, max: 1 };
+    const span = bounds.max - bounds.min || 1;
+    const raw = Math.max(0, Math.min(1, (Number(p[key] ?? 0) - bounds.min) / span));
     if (mode === "raw") return raw;
-    return Math.max(0, Math.min(1, raw * contextMultiplier(data, player)));
+    return Math.max(0, Math.min(1, raw * contextMultiplier(data, p)));
   }
 
   const SHORT_LABELS: Record<string, string> = {
@@ -153,15 +163,17 @@ import MetricLegendTab from "./MetricLegendTab.astro";
       const labelText = SHORT_LABELS[axis.key] ?? data.meta.metric_glossary[axis.key]?.label ?? axis.label;
       svg += `<text x="${label.x.toFixed(1)}" y="${label.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="${labelColor}" font-size="10">${labelText}</text>`;
     });
-    const polygon = (p: PlayerNode, fill: string, stroke: string) => {
+    const polygon = (p: PlayerNode, fill: string, stroke: string, width: number) => {
       const pts = axes.map((axis, i) => {
-        const q = point(i, radarValue(p, axis.key, mode));
+        const q = point(i, radarValueFor(p, axis.key, player.role, mode));
         return `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
       }).join(" ");
-      return `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="2" />`;
+      return `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" />`;
     };
-    if (compare) svg += polygon(compare, "rgba(56,189,248,0.22)", "#38BDF8");
-    svg += polygon(player, "rgba(247,127,0,0.28)", "#F77F00");
+    // El jugador principal primero y la comparacion encima: asi el azul nunca
+    // queda tapado por el relleno ámbar cuando los perfiles son parecidos.
+    svg += polygon(player, "rgba(247,127,0,0.18)", "#F77F00", 2);
+    if (compare) svg += polygon(compare, "rgba(56,189,248,0.30)", "#38BDF8", 3);
     svg += `<text x="${cx}" y="286" text-anchor="middle" fill="${labelColor}" font-size="10">${mode === "raw" ? "Métricas puras /90 (normalizadas por rol)" : "Ajustado por fuerza de equipo (TSI)"}</text>`;
     radarEl.innerHTML = svg;
   }
@@ -256,6 +268,7 @@ import MetricLegendTab from "./MetricLegendTab.astro";
       mapsEl.innerHTML = "";
       neighborsEl.innerHTML = "";
       compareNameEl.classList.add("hidden");
+      radarLegend.classList.add("hidden");
       return;
     }
     const compare = getPlayer(data, state.comparePlayerId);
@@ -269,6 +282,11 @@ import MetricLegendTab from "./MetricLegendTab.astro";
       compareNameEl.classList.remove("hidden");
     } else {
       compareNameEl.classList.add("hidden");
+    }
+    radarLegend.classList.toggle("hidden", !compare);
+    if (compare) {
+      legendP1.textContent = player.name;
+      legendP2.textContent = compare.name;
     }
     renderContext(player);
     renderRadar(player, compare, state.contextMode);
