@@ -67,7 +67,8 @@ export function normalizeMetric(player: PlayerNode, key: MetricKey, data: Scouti
 export function contextMultiplier(data: ScoutingData, player: PlayerNode): number {
   const league = data.meta.leagues[player.league_id];
   const elo = league?.elo_weight ?? 1;
-  return 1 + (0.5 - player.team_strength_index) * 0.25 * elo;
+  const tsi = player.team_strength_index ?? data.meta.team_context[player.team]?.team_strength_index ?? 0.5;
+  return 1 + (0.5 - tsi) * 0.25 * elo;
 }
 
 export function metricValue(
@@ -85,7 +86,12 @@ export function leagueName(data: ScoutingData, player: PlayerNode): string {
   return data.meta.leagues[player.league_id]?.name ?? player.league_id;
 }
 
+export function isCrossLeague(a: PlayerNode, b: PlayerNode): boolean {
+  return a.league_id !== b.league_id;
+}
+
 export function isCategoryJump(data: ScoutingData, a: PlayerNode, b: PlayerNode): boolean {
+  if (isCrossLeague(a, b)) return true;
   const tierA = data.meta.team_context[a.team]?.tier ?? data.meta.leagues[a.league_id]?.tier;
   const tierB = data.meta.team_context[b.team]?.tier ?? data.meta.leagues[b.league_id]?.tier;
   return tierA !== tierB;

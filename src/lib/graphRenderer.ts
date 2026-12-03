@@ -143,6 +143,7 @@ export class GraphRenderer {
     let best: number | null = null;
     let bestDistance = 12 * 12;
     for (const [id, point] of this.positions) {
+      if (!this.visible(id)) continue;
       const s = this.screen(point);
       const distance = (s.x - x) ** 2 + (s.y - y) ** 2;
       if (distance < bestDistance) {

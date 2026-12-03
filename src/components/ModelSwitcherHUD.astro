@@ -55,6 +55,7 @@ const modelKeys = Object.keys(data.models);
       <button id="hud-adjusted" type="button" class="px-3 py-1 rounded-md">Ajustado por TSI</button>
     </div>
     <span id="hud-status" class="text-slate-500"></span>
+    <span id="hud-counts" class="text-slate-500 font-mono"></span>
   </div>
 </section>
 
@@ -73,6 +74,7 @@ const modelKeys = Object.keys(data.models);
   const adjustedBtn = document.getElementById("hud-adjusted") as HTMLButtonElement;
   const metricsEl = document.getElementById("hud-metrics")!;
   const statusEl = document.getElementById("hud-status")!;
+  const countsEl = document.getElementById("hud-counts")!;
 
   const datalist = document.getElementById("hud-players")!;
   datalist.innerHTML = data.nodes
@@ -83,7 +85,9 @@ const modelKeys = Object.keys(data.models);
     const key = scoutingState.get("activeModel") as ModelKey;
     const m = data.models[key].metrics;
     metricsEl.textContent =
-      `Purity@5 ${pct(m.purity_at_5)} · Rol ${pct(m.role_purity_at_5)} · Cross-role ${pct(m.cross_role_neighbor_rate)}`;
+      `Purity@5 ${pct(m.purity_at_5)} · Rol ${pct(m.role_purity_at_5)} · ` +
+      `Cross-role ${pct(m.cross_role_neighbor_rate)} · ` +
+      `Descubrimiento inter-liga ${pct(m.cross_league_neighbor_rate ?? 0)}`;
     modelSelect.value = key;
   }
 
@@ -108,6 +112,12 @@ const modelKeys = Object.keys(data.models);
 
   modelSelect.addEventListener("change", () => scoutingState.set("activeModel", modelSelect.value as ModelKey));
   search.addEventListener("input", () => scoutingState.set("searchQuery", search.value));
+  search.addEventListener("change", () => {
+    const found = data.nodes.find(
+      (n) => n.name.toLowerCase() === search.value.trim().toLowerCase(),
+    );
+    if (found) scoutingState.set("selectedPlayerId", found.id);
+  });
   league.addEventListener("change", () => scoutingState.set("leagueFilter", league.value as "ALL" | "ENG-PL" | "ENG-CH"));
   role.addEventListener("change", () => scoutingState.set("roleFilter", role.value));
   hybrids.addEventListener("change", () => scoutingState.set("highlightHybridsOnly", hybrids.checked));
@@ -124,6 +134,10 @@ const modelKeys = Object.keys(data.models);
     renderMode();
     renderStatus();
   });
+
+  const byLeague = (id: string) => data.nodes.filter((n) => n.league_id === id).length;
+  countsEl.textContent =
+    `${data.nodes.length} Total · ${byLeague("ENG-PL")} PL · ${byLeague("ENG-CH")} CH`;
 
   renderMetrics();
   renderMode();
