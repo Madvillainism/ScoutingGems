@@ -1,0 +1,131 @@
+---
+import graphData from "../data/scouting_graph_data.json";
+import type { ScoutingData } from "../types/scouting";
+
+const data = graphData as unknown as ScoutingData;
+const roles = data.meta.roles;
+const modelKeys = Object.keys(data.models);
+---
+
+<section class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <span class="text-xs uppercase tracking-wider text-[#95BFE5] font-semibold">HUD de scouting</span>
+      <h2 class="text-lg font-bold mt-0.5">Modelo, filtros y contexto</h2>
+    </div>
+    <p id="hud-metrics" class="text-xs font-mono text-slate-400"></p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+    <div>
+      <label for="hud-model" class="text-[11px] text-slate-400">Modelo activo</label>
+      <select id="hud-model" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+        {modelKeys.map((key) => <option value={key}>{data.models[key].label}</option>)}
+      </select>
+    </div>
+    <div>
+      <label for="hud-search" class="text-[11px] text-slate-400">Buscar jugador o club</label>
+      <input id="hud-search" list="hud-players" type="search" placeholder="Nombre o club…" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      <datalist id="hud-players"></datalist>
+    </div>
+    <div>
+      <label for="hud-league" class="text-[11px] text-slate-400">Liga</label>
+      <select id="hud-league" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+        <option value="ALL">Todas</option>
+        <option value="ENG-PL">Premier League</option>
+        <option value="ENG-CH">EFL Championship</option>
+      </select>
+    </div>
+    <div>
+      <label for="hud-role" class="text-[11px] text-slate-400">Macro-rol</label>
+      <select id="hud-role" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+        <option value="ALL">Todos</option>
+        {roles.map((role) => <option value={role}>{role}</option>)}
+      </select>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3 mt-4 text-xs">
+    <label class="flex items-center gap-2 cursor-pointer">
+      <input id="hud-hybrids" type="checkbox" class="accent-[#95BFE5]" />
+      Perfiles híbridos
+    </label>
+    <div class="flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg p-1">
+      <button id="hud-raw" type="button" class="px-3 py-1 rounded-md">Métricas puras /90</button>
+      <button id="hud-adjusted" type="button" class="px-3 py-1 rounded-md">Ajustado por TSI</button>
+    </div>
+    <span id="hud-status" class="text-slate-500"></span>
+  </div>
+</section>
+
+<script>
+  import { loadData, pct } from "../lib/data";
+  import { scoutingState } from "../lib/scoutingState";
+  import type { ModelKey } from "../types/scouting";
+
+  const data = loadData();
+  const modelSelect = document.getElementById("hud-model") as HTMLSelectElement;
+  const search = document.getElementById("hud-search") as HTMLInputElement;
+  const league = document.getElementById("hud-league") as HTMLSelectElement;
+  const role = document.getElementById("hud-role") as HTMLSelectElement;
+  const hybrids = document.getElementById("hud-hybrids") as HTMLInputElement;
+  const rawBtn = document.getElementById("hud-raw") as HTMLButtonElement;
+  const adjustedBtn = document.getElementById("hud-adjusted") as HTMLButtonElement;
+  const metricsEl = document.getElementById("hud-metrics")!;
+  const statusEl = document.getElementById("hud-status")!;
+
+  const datalist = document.getElementById("hud-players")!;
+  datalist.innerHTML = data.nodes
+    .map((n) => `<option value="${n.name}">${n.team}</option>`)
+    .join("");
+
+  function renderMetrics() {
+    const key = scoutingState.get("activeModel") as ModelKey;
+    const m = data.models[key].metrics;
+    metricsEl.textContent =
+      `Purity@5 ${pct(m.purity_at_5)} · Rol ${pct(m.role_purity_at_5)} · Cross-role ${pct(m.cross_role_neighbor_rate)}`;
+    modelSelect.value = key;
+  }
+
+  function renderMode() {
+    const adjusted = scoutingState.get("contextMode") === "team_adjusted";
+    rawBtn.className = `px-3 py-1 rounded-md ${adjusted ? "text-slate-400" : "bg-[#670E36] text-white"}`;
+    adjustedBtn.className = `px-3 py-1 rounded-md ${adjusted ? "bg-[#670E36] text-white" : "text-slate-400"}`;
+  }
+
+  function renderStatus() {
+    const s = scoutingState.snapshot;
+    const count = data.nodes.filter(
+      (n) =>
+        (s.leagueFilter === "ALL" || n.league_id === s.leagueFilter) &&
+        (s.roleFilter === "ALL" || n.role === s.roleFilter) &&
+        (!s.searchQuery ||
+          n.name.toLowerCase().includes(s.searchQuery.toLowerCase()) ||
+          n.team.toLowerCase().includes(s.searchQuery.toLowerCase())),
+    ).length;
+    statusEl.textContent = `${count} jugadores visibles`;
+  }
+
+  modelSelect.addEventListener("change", () => scoutingState.set("activeModel", modelSelect.value as ModelKey));
+  search.addEventListener("input", () => scoutingState.set("searchQuery", search.value));
+  league.addEventListener("change", () => scoutingState.set("leagueFilter", league.value as "ALL" | "ENG-PL" | "ENG-CH"));
+  role.addEventListener("change", () => scoutingState.set("roleFilter", role.value));
+  hybrids.addEventListener("change", () => scoutingState.set("highlightHybridsOnly", hybrids.checked));
+  rawBtn.addEventListener("click", () => scoutingState.set("contextMode", "raw"));
+  adjustedBtn.addEventListener("click", () => scoutingState.set("contextMode", "team_adjusted"));
+
+  scoutingState.subscribe("change", (state) => {
+    renderMetrics();
+    if (state.activeModel !== (modelSelect.value as ModelKey)) modelSelect.value = state.activeModel;
+    if (state.leagueFilter !== league.value) league.value = state.leagueFilter;
+    if (state.roleFilter !== role.value) role.value = state.roleFilter;
+    if (state.searchQuery !== search.value) search.value = state.searchQuery;
+    if (state.highlightHybridsOnly !== hybrids.checked) hybrids.checked = state.highlightHybridsOnly;
+    renderMode();
+    renderStatus();
+  });
+
+  renderMetrics();
+  renderMode();
+  renderStatus();
+</script>

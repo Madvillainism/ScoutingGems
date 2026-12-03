@@ -1,0 +1,90 @@
+---
+// Canvas puro: el JSON se incrusta una sola vez en la pagina.
+---
+
+<section class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4">
+  <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+    <div>
+      <h2 class="text-lg font-semibold">Mapa táctico interactivo</h2>
+      <p class="text-xs text-slate-400">Rueda para zoom · arrastra para desplazar · clic para inspeccionar</p>
+    </div>
+    <button
+      id="graph-fit"
+      type="button"
+      class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg cursor-pointer"
+    >
+      Ajustar vista
+    </button>
+  </div>
+
+  <div class="relative mt-3 h-[560px] rounded-xl overflow-hidden bg-slate-900/60 border border-slate-800">
+    <canvas id="scouting-canvas" class="w-full h-full block"></canvas>
+
+    <div
+      id="graph-tooltip"
+      class="hidden pointer-events-none absolute z-10 max-w-[230px] bg-slate-900 text-slate-100 border border-slate-700 rounded-lg px-2.5 py-2 text-xs shadow-xl"
+    >
+    </div>
+
+    <div class="absolute bottom-3 left-3 flex flex-wrap gap-3 bg-slate-950/85 px-3 py-2 rounded-lg border border-slate-800 text-[11px]">
+      <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-slate-400"></i> Premier League</span>
+      <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full border-2 border-[#95BFE5]"></i> Championship (doble anillo)</span>
+      <span class="flex items-center gap-1.5"><i class="w-4 border-t-2 border-dashed border-[#F77F00]"></i> Híbrido inter-rol</span>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { loadData } from "../lib/data";
+  import { GraphRenderer } from "../lib/graphRenderer";
+  import { scoutingState } from "../lib/scoutingState";
+  import type { ModelKey } from "../types/scouting";
+
+  const data = loadData();
+  const canvas = document.getElementById("scouting-canvas") as HTMLCanvasElement;
+  const tooltip = document.getElementById("graph-tooltip")!;
+  const wrapper = canvas.parentElement!;
+
+  let currentModel: ModelKey = scoutingState.get("activeModel");
+
+  const renderer = new GraphRenderer({
+    canvas,
+    data,
+    onSelect: (id) => {
+      if (id == null) return;
+      const state = scoutingState.snapshot;
+      if (state.selectedPlayerId === id) {
+        scoutingState.set("comparePlayerId", null);
+      } else {
+        scoutingState.patch({ selectedPlayerId: id, comparePlayerId: null });
+      }
+    },
+    onHover: (id, point) => {
+      if (id == null) {
+        tooltip.classList.add("hidden");
+        return;
+      }
+      const player = data.nodes.find((n) => n.id === id);
+      if (!player) return;
+      tooltip.innerHTML =
+        `<strong class="text-[#95BFE5]">${player.name}</strong><br>` +
+        `<span class="text-slate-400">${player.team} · ${player.role}</span>`;
+      tooltip.classList.remove("hidden");
+      const rect = wrapper.getBoundingClientRect();
+      tooltip.style.left = `${Math.min(point.x + 14, rect.width - 245)}px`;
+      tooltip.style.top = `${Math.min(point.y + 14, rect.height - 70)}px`;
+    },
+  });
+
+  renderer.updateState(scoutingState.snapshot);
+
+  scoutingState.subscribe("change", (state) => {
+    renderer.updateState(state);
+    if (state.activeModel !== currentModel) {
+      currentModel = state.activeModel;
+      renderer.setModel(currentModel);
+    }
+  });
+
+  document.getElementById("graph-fit")!.addEventListener("click", () => renderer.fit());
+</script>
