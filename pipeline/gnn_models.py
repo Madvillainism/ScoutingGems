@@ -348,6 +348,12 @@ def analyze_gnn(
         "lightgcn": project_umap(light_emb, reference_positions),
     }
 
+    labels = {
+        "cosine_baseline": "Grafo k-NN (Similitud Coseno)",
+        "umap_clustering": "UMAP + Clustering Táctico",
+        "graphsage": "GraphSAGE (GNN auto-supervisado)",
+        "lightgcn": "LightGCN (Grafo bipartito)",
+    }
     models: dict = {}
     for name, sim in matrices.items():
         ids = [str(i) for i in range(len(profiles))]
@@ -359,6 +365,7 @@ def analyze_gnn(
                 for i, v in reference_positions.items()
             }
         models[name] = {
+            "label": labels[name],
             "status": "ready",
             "k": TOP_K,
             "metrics": evaluate(sim, cluster_labels, roles),

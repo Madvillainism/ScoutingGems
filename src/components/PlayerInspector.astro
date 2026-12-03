@@ -1,0 +1,229 @@
+---
+import MetricLegendTab from "./MetricLegendTab.astro";
+---
+
+<section class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4 md:p-6">
+  <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-800 pb-3">
+    <div>
+      <span class="text-xs uppercase tracking-wider text-[#95BFE5] font-semibold">Inspección táctica</span>
+      <h2 id="inspector-name" class="text-xl font-bold mt-0.5">Selecciona un jugador</h2>
+      <p id="inspector-meta" class="text-xs text-slate-400">Haz clic en el mapa o busca en el HUD</p>
+    </div>
+    <button
+      id="inspector-compare-clear"
+      type="button"
+      class="hidden text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg"
+    >
+      Quitar comparación
+    </button>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mt-5">
+    <div id="inspector-context" class="lg:col-span-1 space-y-3"></div>
+    <div class="lg:col-span-2 flex justify-center bg-slate-900/60 rounded-xl border border-slate-800 p-2">
+      <svg id="inspector-radar" viewBox="0 0 360 300" class="w-full max-w-[420px] h-auto"></svg>
+    </div>
+  </div>
+
+  <div id="inspector-maps" class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5"></div>
+
+  <div class="mt-6">
+    <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">
+      Recomendaciones Top-5 del modelo activo
+    </h3>
+    <div id="inspector-neighbors" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+  </div>
+
+  <div class="mt-6"><MetricLegendTab /></div>
+</section>
+
+<script>
+  import {
+    contextMultiplier,
+    getPlayer,
+    isCategoryJump,
+    leagueName,
+    loadData,
+    neighborsOf,
+    normalizeMetric,
+    pct,
+  } from "../lib/data";
+  import { scoutingState } from "../lib/scoutingState";
+  import type { PlayerNode } from "../types/scouting";
+
+  const data = loadData();
+  const nameEl = document.getElementById("inspector-name")!;
+  const metaEl = document.getElementById("inspector-meta")!;
+  const contextEl = document.getElementById("inspector-context")!;
+  const radarEl = document.getElementById("inspector-radar")!;
+  const mapsEl = document.getElementById("inspector-maps")!;
+  const neighborsEl = document.getElementById("inspector-neighbors")!;
+  const clearCompare = document.getElementById("inspector-compare-clear") as HTMLButtonElement;
+
+  clearCompare.addEventListener("click", () => scoutingState.set("comparePlayerId", null));
+
+  function renderContext(player: PlayerNode) {
+    const ctx = data.meta.team_context[player.team];
+    const league = data.meta.leagues[player.league_id];
+    const tsi = player.team_strength_index;
+    contextEl.innerHTML = `
+      <div class="bg-slate-900/70 rounded-xl border border-slate-800 p-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-sm font-semibold">${player.team}</div>
+            <div class="text-[11px] text-slate-400">${league?.name ?? player.league_id} · Tier ${ctx?.tier ?? league?.tier ?? "?"}</div>
+          </div>
+          <span class="text-[10px] px-2 py-1 rounded-full bg-slate-800 text-slate-300">${ctx?.status ?? "—"}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+          <div><div class="text-[10px] text-slate-500">Rank</div><div class="font-mono">${ctx?.rank ?? "—"}</div></div>
+          <div><div class="text-[10px] text-slate-500">PPG</div><div class="font-mono">${ctx?.ppg ?? "—"}</div></div>
+          <div><div class="text-[10px] text-slate-500">GD/90</div><div class="font-mono">${ctx?.gd_per_90 ?? "—"}</div></div>
+        </div>
+        <div class="mt-3">
+          <div class="flex justify-between text-[10px] text-slate-500"><span>Team Strength Index</span><span class="font-mono">${tsi.toFixed(2)}</span></div>
+          <div class="h-2 rounded-full bg-slate-800 mt-1 overflow-hidden">
+            <div class="h-full bg-[#95BFE5]" style="width:${(tsi * 100).toFixed(0)}%"></div>
+          </div>
+        </div>
+        <div class="flex justify-between mt-3 text-xs border-t border-slate-800 pt-2">
+          <span class="text-slate-400">Context-adjusted</span>
+          <span class="font-mono text-[#F77F00]">${player.context_adjusted_score.toFixed(3)}</span>
+        </div>
+      </div>`;
+  }
+
+  function radarValue(player: PlayerNode, key: string, mode: string): number {
+    const raw = normalizeMetric(player, key as never, data);
+    if (mode === "raw") return raw;
+    return Math.max(0, Math.min(1, raw * contextMultiplier(data, player)));
+  }
+
+  function renderRadar(player: PlayerNode, compare: PlayerNode | undefined, mode: string) {
+    const axes = data.meta.role_axes[player.role] ?? [];
+    const cx = 180, cy = 150, radius = 98;
+    const point = (i: number, ratio: number) => {
+      const angle = (Math.PI * 2 * i) / axes.length - Math.PI / 2;
+      return { x: cx + radius * ratio * Math.cos(angle), y: cy + radius * ratio * Math.sin(angle) };
+    };
+    let svg = "";
+    for (let level = 1; level <= 4; level++) {
+      const pts = axes.map((_, i) => {
+        const p = point(i, level / 4);
+        return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+      }).join(" ");
+      svg += `<polygon points="${pts}" fill="none" stroke="#334155" stroke-width="1" />`;
+    }
+    axes.forEach((axis, i) => {
+      const end = point(i, 1);
+      const label = point(i, 1.2);
+      const anchor = label.x < cx - 12 ? "end" : label.x > cx + 12 ? "start" : "middle";
+      svg += `<line x1="${cx}" y1="${cy}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}" stroke="#334155" />`;
+      svg += `<text x="${label.x.toFixed(1)}" y="${label.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9">${data.meta.metric_glossary[axis.key]?.label ?? axis.label}</text>`;
+    });
+    const polygon = (p: PlayerNode, fill: string, stroke: string) => {
+      const pts = axes.map((axis, i) => {
+        const q = point(i, radarValue(p, axis.key, mode));
+        return `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+      }).join(" ");
+      return `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="2" />`;
+    };
+    if (compare) svg += polygon(compare, "rgba(56,189,248,0.22)", "#38BDF8");
+    svg += polygon(player, "rgba(247,127,0,0.28)", "#F77F00");
+    svg += `<text x="${cx}" y="286" text-anchor="middle" fill="#64748b" font-size="10">${mode === "raw" ? "Métricas puras /90 (normalizadas por rol)" : "Ajustado por fuerza de equipo (TSI)"}</text>`;
+    radarEl.innerHTML = svg;
+  }
+
+  function heatColor(value: number, max: number): string {
+    const t = max ? value / max : 0;
+    const r = Math.round(103 + t * 72);
+    const g = Math.round(14 + t * 177);
+    const b = Math.round(54 + t * 175);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function renderMaps(player: PlayerNode) {
+    const maps = [
+      { key: "Origen de acción", prefix: "origin_z" as const },
+      { key: "Destino de acción", prefix: "target_z" as const },
+    ];
+    mapsEl.innerHTML = maps
+      .map(({ key, prefix }) => {
+        const values = Array.from({ length: 12 }, (_, i) => Number(player[`${prefix}${i}`] ?? 0));
+        const max = Math.max(...values, 0.001);
+        const cells = values
+          .map((value, i) => {
+            const col = Math.floor(i / 3);
+            const row = i % 3;
+            return `<div title="${key} z${i}: ${(value * 100).toFixed(1)}%" style="grid-column:${col + 1};grid-row:${row + 1};background:${heatColor(value, max)}" class="flex items-center justify-center text-[9px] text-white/80 border border-slate-900/60">${(value * 100).toFixed(0)}</div>`;
+          })
+          .join("");
+        return `
+          <div class="bg-slate-900/60 rounded-xl border border-slate-800 p-3">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <span class="font-semibold">${key}</span>
+              <span class="text-slate-500">4 × 3 · ataque →</span>
+            </div>
+            <div class="grid grid-cols-4 grid-rows-3 gap-1 h-40">${cells}</div>
+            ${player.mirrored ? '<p class="mt-2 text-[10px] text-[#F77F00]">Simetría especular aplicada (banda izquierda)</p>' : ""}
+          </div>`;
+      })
+      .join("");
+  }
+
+  function renderNeighbors(player: PlayerNode) {
+    const links = neighborsOf(data, scoutingState.get("activeModel"), player.id).slice(0, 5);
+    neighborsEl.innerHTML = links
+      .map((link) => {
+        const other = getPlayer(data, link.other);
+        if (!other) return "";
+        const hybrid = other.role !== player.role;
+        const jump = isCategoryJump(data, player, other);
+        return `
+          <button type="button" data-compare="${other.id}" class="text-left bg-slate-900/70 hover:bg-slate-800 rounded-lg border border-slate-800 p-3 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-medium truncate">${other.name}</span>
+              <span class="font-mono text-[#F77F00] shrink-0">${pct(link.weight)}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 truncate">${other.team} · TSI ${other.team_strength_index.toFixed(2)} · ${leagueName(data, other)}</div>
+            <div class="flex gap-1 mt-1">
+              ${hybrid ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#F77F00]/20 text-[#F77F00]">HÍBRIDO</span>' : ""}
+              ${jump ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">SALTO DE CATEGORÍA</span>' : ""}
+            </div>
+          </button>`;
+      })
+      .join("") || '<p class="text-xs italic text-slate-500">Sin vecinos en este modelo.</p>';
+
+    neighborsEl.querySelectorAll<HTMLButtonElement>("[data-compare]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const id = Number(button.dataset.compare);
+        scoutingState.set("comparePlayerId", scoutingState.get("comparePlayerId") === id ? null : id);
+      });
+    });
+  }
+
+  function render() {
+    const state = scoutingState.snapshot;
+    const player = getPlayer(data, state.selectedPlayerId);
+    clearCompare.classList.toggle("hidden", !state.comparePlayerId);
+    if (!player) {
+      nameEl.textContent = "Selecciona un jugador";
+      metaEl.textContent = "Haz clic en el mapa o busca en el HUD";
+      radarEl.innerHTML = "";
+      contextEl.innerHTML = "";
+      mapsEl.innerHTML = "";
+      neighborsEl.innerHTML = "";
+      return;
+    }
+    const compare = getPlayer(data, state.comparePlayerId);
+    nameEl.textContent = player.name;
+    metaEl.textContent = `${player.role} · ${player.cluster_label} · ${player.minutes} min`;
+    renderContext(player);
+    renderRadar(player, compare, state.contextMode);
+    renderMaps(player);
+    renderNeighbors(player);
+  }
+
+  scoutingState.subscribe("change", render);
+  render();
+</script>

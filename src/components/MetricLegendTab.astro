@@ -1,0 +1,43 @@
+---
+// Glosario contextual: se rellena en cliente segun el macro-rol seleccionado.
+---
+
+<details class="group bg-slate-950 rounded-xl border border-slate-800 p-3">
+  <summary class="cursor-pointer text-sm font-semibold text-[#95BFE5] list-none flex items-center justify-between">
+    Glosario de métricas del rol
+    <span class="text-slate-500 group-open:rotate-180 transition-transform">▾</span>
+  </summary>
+  <div id="legend-content" class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-300">
+  </div>
+</details>
+
+<script>
+  import { getPlayer, loadData } from "../lib/data";
+  import { scoutingState } from "../lib/scoutingState";
+
+  const data = loadData();
+  const content = document.getElementById("legend-content")!;
+
+  function render() {
+    const player = getPlayer(data, scoutingState.get("selectedPlayerId"));
+    const axes = player ? data.meta.role_axes[player.role] ?? [] : data.meta.axes;
+    content.innerHTML = axes
+      .map((axis) => {
+        const g = data.meta.metric_glossary[axis.key];
+        if (!g) return "";
+        return `
+          <div class="border border-slate-800 rounded-lg p-2.5">
+            <div class="flex items-baseline justify-between gap-2">
+              <strong class="text-slate-200">${g.label}</strong>
+              <span class="font-mono text-[10px] text-[#95BFE5]">${g.unit}</span>
+            </div>
+            <p class="mt-1 text-slate-400">${g.definition}</p>
+            <p class="mt-1 text-slate-500 italic">${g.tactical_context}</p>
+          </div>`;
+      })
+      .join("");
+  }
+
+  scoutingState.subscribe("change", render);
+  render();
+</script>
