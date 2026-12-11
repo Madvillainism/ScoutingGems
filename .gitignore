@@ -16,6 +16,9 @@ pnpm-debug.log*
 .env
 .env.production
 
+# Local data files
+src/data/parquets_2526/
+
 # Python pipeline
 pipeline/.venv/
 pipeline/.cache/

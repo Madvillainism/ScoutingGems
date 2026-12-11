@@ -37,20 +37,3 @@ import PlayerInspector from "../components/PlayerInspector.astro";
     </main>
   </body>
 </html>
-
-<script>
-  import { loadData } from "../lib/data";
-  import { scoutingState } from "../lib/scoutingState";
-
-  const data = loadData();
-  const preferred = ["Idrissa Gueye", "Riyad Mahrez", "N'Golo Kanté"];
-  let player = preferred
-    .map((name) => data.nodes.find((n) => n.name.includes(name)))
-    .find((n) => !!n);
-  if (!player) {
-    player = [...data.nodes].sort(
-      (a, b) => (b.context_adjusted_score ?? 0) - (a.context_adjusted_score ?? 0),
-    )[0];
-  }
-  if (player) scoutingState.set("selectedPlayerId", player.id);
-</script>

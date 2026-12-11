@@ -7,6 +7,12 @@ interface Point {
   y: number;
 }
 
+interface CameraState {
+  scale: number;
+  tx: number;
+  ty: number;
+}
+
 interface RendererOptions {
   canvas: HTMLCanvasElement;
   data: ScoutingData;
@@ -16,6 +22,9 @@ interface RendererOptions {
 
 const PADDING = 34;
 const DURATION = 500;
+const MAX_SCALE = 8;
+const FOCUS_DURATION = 350;
+const FOCUS_NEIGHBORS = 5;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 /** Renderer Canvas puro: 404 nodos, sin dependencias externas. */
@@ -31,6 +40,8 @@ export class GraphRenderer {
   private scale = 1;
   private tx = 0;
   private ty = 0;
+  /** Interpolacion de camara en curso; el estado anterior se conserva en `from`. */
+  private cameraAnim: { from: CameraState; to: CameraState; start: number } | null = null;
 
   private model: ModelKey;
   private positions = new Map<number, Point>();
@@ -96,6 +107,8 @@ export class GraphRenderer {
   fit(): void {
     const points = [...this.positions.values()];
     if (!points.length) return;
+    // fit() es la restauracion explicita: cancela cualquier interpolacion en curso.
+    this.cameraAnim = null;
     const xs = points.map((p) => p.x);
     const ys = points.map((p) => p.y);
     const spanX = Math.max(...xs) - Math.min(...xs) || 1;
@@ -106,6 +119,73 @@ export class GraphRenderer {
     );
     this.tx = this.width / 2 - ((Math.min(...xs) + Math.max(...xs)) / 2) * this.scale;
     this.ty = this.height / 2 - ((Math.min(...ys) + Math.max(...ys)) / 2) * this.scale;
+  }
+
+  /** Encuadra el nodo y hasta 5 vecinos top-5 por peso del modelo activo. */
+  focusNode(id: number): void {
+    const nodePoint = this.positions.get(id);
+    if (!nodePoint) return;
+
+    const bestWeight = new Map<number, number>();
+    for (const link of this.data.models[this.model].links) {
+      const other = link.source === id ? link.target : link.target === id ? link.source : null;
+      if (other === null) continue;
+      const previous = bestWeight.get(other);
+      if (previous === undefined || link.weight > previous) bestWeight.set(other, link.weight);
+    }
+    const neighbors = [...bestWeight.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, FOCUS_NEIGHBORS)
+      .map(([other]) => other);
+
+    const points = [id, ...neighbors]
+      .map((other) => this.positions.get(other))
+      .filter((p): p is Point => !!p);
+    if (!points.length) return;
+
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const spanX = maxX - minX || 1;
+    const spanY = maxY - minY || 1;
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+
+    const floor = Math.min(MAX_SCALE, Math.max(0.15, this.baseScale() * 2.5));
+    const targetScale = Math.min(
+      MAX_SCALE,
+      Math.max(
+        floor,
+        Math.min(
+          (this.width - PADDING * 2) / spanX,
+          (this.height - PADDING * 2) / spanY,
+        ),
+      ),
+    );
+    const target: CameraState = {
+      scale: targetScale,
+      tx: this.width / 2 - cx * targetScale,
+      ty: this.height / 2 - cy * targetScale,
+    };
+
+    // Anti-repeticion: si ya esta encuadrado, no relanzamos la animacion.
+    const nodeScreen = this.screen(nodePoint);
+    const nodeInside = nodeScreen.x >= -PADDING && nodeScreen.x <= this.width + PADDING
+      && nodeScreen.y >= -PADDING && nodeScreen.y <= this.height + PADDING;
+    const boxCenter = this.screen({ x: cx, y: cy });
+    const centerShift = Math.hypot(boxCenter.x - this.width / 2, boxCenter.y - this.height / 2);
+    const zoomClose = Math.abs(this.scale - targetScale) <= targetScale * 0.1;
+    if (nodeInside && zoomClose && centerShift <= PADDING * 2) return;
+
+    // Se guarda la camara anterior en `from`; fit() permite restaurar la vista completa.
+    this.cameraAnim = {
+      from: { scale: this.scale, tx: this.tx, ty: this.ty },
+      to: target,
+      start: performance.now(),
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -132,6 +212,23 @@ export class GraphRenderer {
           y: ((p[1] - minY) / spanY) * 1000,
         },
       ]),
+    );
+  }
+
+  /** Zoom de referencia (vista completa) usado como suelo del focus. */
+  private baseScale(): number {
+    const points = [...this.positions.values()];
+    if (!points.length) return 1;
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const spanX = Math.max(...xs) - Math.min(...xs) || 1;
+    const spanY = Math.max(...ys) - Math.min(...ys) || 1;
+    return Math.max(
+      0.15,
+      Math.min(
+        (this.width - PADDING * 2) / spanX,
+        (this.height - PADDING * 2) / spanY,
+      ),
     );
   }
 
@@ -165,15 +262,17 @@ export class GraphRenderer {
 
     this.canvas.addEventListener("wheel", (event) => {
       event.preventDefault();
+      this.cameraAnim = null;
       const p = rectPoint(event);
       const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
-      const next = Math.max(0.15, Math.min(8, this.scale * factor));
+      const next = Math.max(0.15, Math.min(MAX_SCALE, this.scale * factor));
       this.tx = p.x - ((p.x - this.tx) / this.scale) * next;
       this.ty = p.y - ((p.y - this.ty) / this.scale) * next;
       this.scale = next;
     }, { passive: false });
 
     this.canvas.addEventListener("pointerdown", (event) => {
+      this.cameraAnim = null;
       this.dragging = true;
       this.moved = false;
       this.dragFrom = rectPoint(event);
@@ -231,6 +330,15 @@ export class GraphRenderer {
   // Dibujo
   // -------------------------------------------------------------------------
   private loop = (now: number): void => {
+    if (this.cameraAnim) {
+      const anim = this.cameraAnim;
+      const t = Math.min(1, (now - anim.start) / FOCUS_DURATION);
+      const k = easeOut(t);
+      this.scale = anim.from.scale + (anim.to.scale - anim.from.scale) * k;
+      this.tx = anim.from.tx + (anim.to.tx - anim.from.tx) * k;
+      this.ty = anim.from.ty + (anim.to.ty - anim.from.ty) * k;
+      if (t >= 1) this.cameraAnim = null;
+    }
     if (this.animStart > 0) {
       const t = Math.min(1, (now - this.animStart) / DURATION);
       const k = easeOut(t);

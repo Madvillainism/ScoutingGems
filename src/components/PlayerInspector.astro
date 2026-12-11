@@ -242,7 +242,15 @@ import ModelLegendTab from "./ModelLegendTab.astro";
     // El jugador principal siempre se dibuja; la comparacion cian es opcional y va encima
     // para que el azul nunca quede tapado por el relleno ámbar.
     svg += polygon(player, "rgba(247,127,0,0.18)", "#F77F00", 2);
-    if (compare) svg += polygon(compare, "rgba(56,189,248,0.30)", "#38BDF8", 3);
+    if (compare) {
+      svg += polygon(compare, "rgba(56,189,248,0.30)", "#38BDF8", 3);
+      svg += axes
+        .map((axis, i) => {
+          const p = radarPoint(axes.length, i, radarValueFor(compare, axis.key, player.role, mode));
+          return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.4" fill="#38BDF8" stroke="#0f172a" stroke-width="0.8" />`;
+        })
+        .join("");
+    }
     svg += `<text x="${RADAR_CX}" y="286" text-anchor="middle" fill="${labelColor}" font-size="10">${radarFootText(mode)}</text>`;
     return svg;
   }
@@ -280,7 +288,15 @@ import ModelLegendTab from "./ModelLegendTab.astro";
       return `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" />`;
     };
     svg += polygonFor(player, "rgba(247,127,0,0.18)", "#F77F00", 2);
-    if (compare) svg += polygonFor(compare, "rgba(56,189,248,0.30)", "#38BDF8", 3);
+    if (compare) {
+      svg += polygonFor(compare, "rgba(56,189,248,0.30)", "#38BDF8", 3);
+      svg += axes
+        .map((axis, i) => {
+          const p = radarPoint(axes.length, i, safeRatio(compare, axis.key));
+          return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.4" fill="#38BDF8" stroke="#0f172a" stroke-width="0.8" />`;
+        })
+        .join("");
+    }
     svg += `<text x="${RADAR_CX}" y="286" text-anchor="middle" fill="#94a3b8" font-size="10">${radarFootText(mode)}</text>`;
     radarEl.innerHTML = svg;
   }

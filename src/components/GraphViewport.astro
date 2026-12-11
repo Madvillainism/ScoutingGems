@@ -51,13 +51,19 @@
     canvas,
     data,
     onSelect: (id) => {
-      if (id == null) return;
+      if (id == null) return; // Deseleccion: no se encuadra nada.
       const state = scoutingState.snapshot;
-      if (state.selectedPlayerId === id) {
+      if (state.selectedPlayerId === id || state.comparePlayerId === id) {
         scoutingState.set("comparePlayerId", null);
-      } else {
-        scoutingState.patch({ selectedPlayerId: id, comparePlayerId: null });
+        return; // Mismo nodo o comparacion: quita la comparacion.
       }
+      if (state.selectedPlayerId == null) {
+        scoutingState.patch({ selectedPlayerId: id, comparePlayerId: null });
+        renderer.focusNode(id); // Primera seleccion: encuadre con vecinos top-5.
+        return;
+      }
+      // Segundo nodo: comparar en cian sin mover la seleccion principal.
+      scoutingState.set("comparePlayerId", id);
     },
     onHover: (id, point) => {
       if (id == null) {

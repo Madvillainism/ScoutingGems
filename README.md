@@ -24,7 +24,7 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 | --- | --- |
 | **Python 3.11** | Lenguaje del pipeline (`pipeline/`) y scripts de ingesta (`src/data/`) |
 | **statsbombpy** | Descarga de eventos y partidos de StatsBomb Open Data |
-| **pandas + pyarrow** | Lectura de los `.parquet` 2025/26 y manipulación tabular (`pyarrow` es el motor Parquet de `pandas.read_parquet`) |
+| **pandas** | Manipulación tabular de los datos de entrada |
 | **NumPy** | Álgebra de features y matrices de similitud |
 | **scikit-learn** | KMeans, GaussianMixture (GMM K=15), Silhouette, Davies-Bouldin y NMI |
 | **umap-learn** | Reducción de dimensionalidad a 2D de las proyecciones |
@@ -46,9 +46,6 @@ datos vive en el repositorio y regenera el JSON que consume la web.
   Championship 2015/16 para la ingesta de jugadores de Tier 2.
 - **Fjelstul English Football Database**: [jfjelstul/englishfootball](https://github.com/jfjelstul/englishfootball).
   Clasificaciones históricas (posición, PPG, GD/90) para el `team_strength_index`.
-- **Parquet 2025/26**: ficheros `pv_*` de `src/data/parquets_2526/` (Premier League y
-  Championship de Inglaterra, Primera y Segunda de España) usados en la ingesta más reciente.
-
 > Aviso académico: este proyecto es un TFM. Las marcas y los datos pertenecen a sus propietarios;
 > el uso se limita a investigación y docencia.
 
@@ -72,7 +69,6 @@ datos vive en el repositorio y regenera el JSON que consume la web.
    `role_purity_at_5`, `cross_role_neighbor_rate` y `cross_league_neighbor_rate`.
 4. **Fase 4**: contexto competitivo, store reactivo, motor Canvas 2D, inspector táctico y
    GMM (K=15) de arquetipos latentes.
-5. **Ingesta 2025/26**: conversión de parquet a JSON (`build_parquets_2526.py`).
 
 ## Modelos y métricas
 
@@ -97,8 +93,8 @@ dimensiones en el grafo.
 | `cross_league_neighbor_rate` | Fracción de vecinos de otra competición. |
 
 Las tres primeras métricas se calculan en `pipeline/gnn_models.py`.
-`cross_league_neighbor_rate` se añade en `src/data/retrain_models_pl_ch.py` y
-`build_parquets_2526.py`. `purity@5` mide consistencia interna con `cluster_id`, el resultado
+`cross_league_neighbor_rate` se añade en `src/data/retrain_models_pl_ch.py`.
+`purity@5` mide consistencia interna con `cluster_id`, el resultado
 de KMeans sobre UMAP, y no mide calidad externa.
 
 ## Comandos
@@ -122,14 +118,6 @@ python src/data/enrich_scouting_context.py
 python src/data/enrich_gmm_archetypes.py
 ```
 
-Ingesta 2025/26 y diagnóstico de parquet:
-
-```bash
-python src/data/build_parquets_2526.py
-python src/data/check_parquets.py
-python src/data/inspect_parquet_2526.py
-```
-
 ## Páginas
 
 - `/`: aplicación principal (Fase 4), HUD de modelos, mapa Canvas 2D e inspector táctico.
@@ -140,7 +128,7 @@ python src/data/inspect_parquet_2526.py
 
 ```
 pipeline/            ingesta, features, GNN y exportación
-src/data/            JSON generado, glosario TS, parquet 2025/26 y scripts de enriquecimiento
+src/data/            JSON generado, glosario TS y scripts de enriquecimiento
 src/types/           contrato tipado del dataset
 src/lib/             store EventTarget, helpers y renderer Canvas
 src/components/      vistas Astro

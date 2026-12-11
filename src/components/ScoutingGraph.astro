@@ -189,12 +189,6 @@ const roles = (graphData.meta?.roles ??
   </div>
 </section>
 
-<script
-  id="scouting-json"
-  type="application/json"
-  set:html={JSON.stringify(graphData)}
-></script>
-
 <script>
   import cytoscape from "cytoscape";
   import {
@@ -205,7 +199,7 @@ const roles = (graphData.meta?.roles ??
   } from "../scripts/scouting-utils";
 
   const rawData = JSON.parse(
-    document.getElementById("scouting-json")!.textContent!,
+    document.getElementById("scouting-data")!.textContent!,
   );
 
   // Tema persistido. Los colores slate se invierten via CSS (global.css); aqui
@@ -334,6 +328,44 @@ const roles = (graphData.meta?.roles ??
   const clusterColor = (node: any) =>
     rawData.meta?.cluster_colors?.[String(node.cluster_id)] ?? "#64748b";
 
+  // Las aristas de los cuatro modelos viven solo en memoria. En el lienzo
+  // existe únicamente el conjunto del modelo activo, así no se crean de entrada
+  // las 35.040 aristas de los cuatro modelos ni se avisa de endpoints inválidos.
+  const EDGE_MIN_DIST = 1; // px en el espacio ya escalado (posiciones × 450)
+  const NODE_IDS = new Set(rawData.nodes.map((n: any) => String(n.id)));
+  function buildModelEdges(view: string): any[] {
+    const links = (modelFor(view).links ?? []) as any[];
+    const edges: any[] = [];
+    let idx = 0;
+    for (const l of links) {
+      const source = String(l.source);
+      const target = String(l.target);
+      if (source === target) continue; // loops: source y target idénticos
+      if (!NODE_IDS.has(source) || !NODE_IDS.has(target)) continue;
+      const ps = modelPosition(view, source);
+      const pt = modelPosition(view, target);
+      if (!ps || !pt) continue; // extremos sin posición conocida
+      if (
+        Math.abs(ps.x - pt.x) < EDGE_MIN_DIST &&
+        Math.abs(ps.y - pt.y) < EDGE_MIN_DIST
+      ) {
+        continue; // posiciones casi idénticas: bezier no puede dibujarse
+      }
+      edges.push({
+        data: {
+          id: `e-${view}-${idx++}`,
+          source,
+          target,
+          weight: l.weight,
+          view,
+        },
+      });
+    }
+    return edges;
+  }
+  const EDGE_DEFS: Record<string, any[]> = {};
+  for (const view of MODEL_VIEWS) EDGE_DEFS[view] = buildModelEdges(view);
+
   const elements = [
     ...rawData.nodes.map((n: any) => ({
       data: {
@@ -346,37 +378,20 @@ const roles = (graphData.meta?.roles ??
       },
       position: modelPosition("knn", String(n.id)) ?? { x: 0, y: 0 },
     })),
-    ...MODEL_VIEWS.flatMap((view) =>
-      (modelFor(view).links ?? []).map((l: any, idx: number) => ({
-        data: {
-          id: `e-${view}-${idx}`,
-          source: String(l.source),
-          target: String(l.target),
-          weight: l.weight,
-          view,
-        },
-      })),
-    ),
+    ...EDGE_DEFS[currentView],
   ];
 
   const cy = cytoscape({
     container: document.getElementById("cy"),
     elements,
-    // Layout de fuerza: mayor repulsion y separacion para que jugadores muy
-    // similares no queden apilados. Las posiciones del JSON se usan como semilla.
+    // Las posiciones del JSON (modelo coseno, x,y × 450) YA son el layout:
+    // preset las respeta sin ejecutar 150 iteraciones de fuerza en la carga.
+    // relaxOverlaps() se encarga después de separar las colisiones.
     layout: {
-      name: "cose",
+      name: "preset",
       animate: false,
       fit: true,
       padding: 45,
-      randomize: false,
-      nodeRepulsion: () => 24000,
-      idealEdgeLength: () => 80,
-      edgeElasticity: () => 65,
-      gravity: 0.15,
-      nodeOverlap: 4,
-      componentSpacing: 60,
-      numIter: 150,
     },
     style: [
       {
@@ -761,12 +776,13 @@ const roles = (graphData.meta?.roles ??
     clearSelection(false, false);
     updateViewLabels();
 
-    cy.style()
-      .selector("edge")
-      .style({
-        display: (e: any) => (e.data("view") === currentView ? "element" : "none"),
-      })
-      .update();
+    // Sustituir en un solo batch las aristas salientes por las del modelo
+    // entrante, antes de animar: solo existe en el lienzo la vista activa.
+    cy.batch(() => {
+      cy.edges().remove();
+      cy.add(EDGE_DEFS[view] ?? []);
+    });
+    applyFilters();
 
     // Todos los modelos usan el mismo contrato: positions[id] = [x, y].
     const targets = new Map<string, { x: number; y: number }>();
@@ -1037,8 +1053,8 @@ const roles = (graphData.meta?.roles ??
     badge.textContent = `${d.minutes} min`;
     badge.classList.remove("hidden");
 
-    // Solo aristas de la vista activa y visibles: en UMAP conviven los enlaces
-    // coseno y los UMAP, y sin este filtro un mismo jugador aparece dos veces.
+    // Solo aristas de la vista activa y visibles: el lienzo contiene únicamente
+    // las aristas del modelo actual, pero se filtra por visibilidad y peso.
     const edges = activeEdges.toArray().sort(
       (a: any, b: any) => b.data("weight") - a.data("weight"),
     );

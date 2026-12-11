@@ -102,12 +102,6 @@ const roles = (graphData.meta?.roles ??
   </div>
 </section>
 
-<script
-  id="sq-json"
-  type="application/json"
-  set:html={JSON.stringify(graphData)}
-></script>
-
 <script>
   import {
     axesForRole,
@@ -117,7 +111,9 @@ const roles = (graphData.meta?.roles ??
     topNeighbors,
   } from "../scripts/scouting-utils";
 
-  const rawData = JSON.parse(document.getElementById("sq-json")!.textContent!);
+  const rawData = JSON.parse(
+    document.getElementById("scouting-data")!.textContent!,
+  );
   const nodes = rawData.nodes as any[];
   // El JSON actual guarda las aristas dentro de models, no en la raíz.
   const links = (rawData.models?.cosine_baseline?.links ?? rawData.links ?? []) as any[];

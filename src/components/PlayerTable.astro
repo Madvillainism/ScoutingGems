@@ -81,14 +81,10 @@ const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
   </div>
 </section>
 
-<script
-  id="table-json"
-  type="application/json"
-  set:html={JSON.stringify(graphData)}
-></script>
-
 <script>
-  const rawData = JSON.parse(document.getElementById("table-json")!.textContent!);
+  const rawData = JSON.parse(
+    document.getElementById("scouting-data")!.textContent!,
+  );
   const nodes = rawData.nodes;
   const axes = rawData.meta?.axes ?? [];
   const clusterColorFor = (n: any) =>
