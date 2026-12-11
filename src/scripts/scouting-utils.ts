@@ -1,3 +1,12 @@
+import {
+  axesForLiveRole,
+  liveBounds,
+  METRIC_KEYS,
+  METRIC_LABELS,
+  ROLE_AXES_LIVE,
+} from "../lib/data";
+import type { ScoutingData } from "../types/scouting";
+
 export interface Player {
   id: number;
   name: string;
@@ -5,6 +14,7 @@ export interface Player {
   position: string;
   role?: string;
   minutes: number;
+  // Claves heredadas (presentes pero a 0 en el dataset 2025/26).
   pass_acc: number;
   passes_p90: number;
   prog_passes_p90: number;
@@ -15,6 +25,17 @@ export interface Player {
   shots_p90: number;
   clearances_p90: number;
   interceptions_p90: number;
+  // Claves reales del dataset 2025/26 (por 90 minutos salvo xA / npxG).
+  passes_completed: number;
+  progressive_passes: number;
+  dribbles_completed: number;
+  key_passes: number;
+  xa: number;
+  np_xg: number;
+  shots_on_target: number;
+  tackles_won: number;
+  interceptions: number;
+  clearances: number;
   x?: number;
   y?: number;
   mirrored?: boolean;
@@ -44,82 +65,59 @@ export interface GraphData {
   links: Link[];
 }
 
-export const AXES = [
-  { key: "pass_acc", label: "Prec. Pase %" },
-  { key: "passes_p90", label: "Pases/90" },
-  { key: "prog_passes_p90", label: "Pases Prog/90" },
-  { key: "crosses_p90", label: "Centros/90" },
-  { key: "key_passes_p90", label: "Pases Clave/90" },
-  { key: "carries_p90", label: "Conducciones/90" },
-  { key: "def_actions_p90", label: "Acc. Def/90" },
-  { key: "shots_p90", label: "Tiros/90" },
-  { key: "clearances_p90", label: "Despejes/90" },
-  { key: "interceptions_p90", label: "Intercepciones/90" },
-] as const;
+/** Ejes reales del dataset 2025/26, con etiquetas del centro de métricas. */
+export const AXES: { key: string; label: string }[] = METRIC_KEYS.map((key) => ({
+  key,
+  label: METRIC_LABELS[key] ?? key,
+}));
 
-/** Ejes valorables por macro-rol (se usan si el JSON no trae `meta.role_axes`). */
-export const DEFAULT_ROLE_AXES: Record<string, string[]> = {
-  "Center Back": [
-    "pass_acc", "passes_p90", "prog_passes_p90", "clearances_p90",
-    "interceptions_p90", "def_actions_p90", "carries_p90",
-  ],
-  "Full Back": [
-    "pass_acc", "passes_p90", "prog_passes_p90", "crosses_p90",
-    "key_passes_p90", "def_actions_p90", "carries_p90",
-  ],
-  "Defensive/Central Midfielder": [
-    "pass_acc", "passes_p90", "prog_passes_p90", "key_passes_p90",
-    "interceptions_p90", "def_actions_p90", "carries_p90",
-  ],
-  "Attacking Midfielder / Winger": [
-    "pass_acc", "passes_p90", "prog_passes_p90", "crosses_p90",
-    "key_passes_p90", "carries_p90", "shots_p90",
-  ],
-  Forward: [
-    "pass_acc", "passes_p90", "prog_passes_p90", "key_passes_p90",
-    "carries_p90", "shots_p90",
-  ],
-};
+/** Ejes valorables por macro-rol (alias de las claves reales por rol). */
+export const DEFAULT_ROLE_AXES: Record<string, string[]> = ROLE_AXES_LIVE;
 
-/** Ejes del radar para un macro-rol, con degradacion a los 10 ejes globales. */
+/** Lectura tolerante de una métrica: admite nodos del grafo y jugadores locales. */
+function metricNumber(player: Player, key: string): number {
+  const raw = (player as unknown as Record<string, unknown>)[key] ?? 0;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : 0;
+}
+
+/**
+ * Ejes del radar para un macro-rol. Se delega en el helper de métricas vivas,
+ * que descarta las claves heredadas a 0 del JSON 2025/26.
+ */
 export function axesForRole(
-  data: GraphData,
+  _data: GraphData,
   role?: string,
 ): { key: string; label: string }[] {
-  const configured = role ? data.meta?.role_axes?.[role] : undefined;
-  if (configured?.length) return configured;
-  const labels = new Map<string, string>(AXES.map((a) => [a.key, a.label]));
-  const keys = role ? DEFAULT_ROLE_AXES[role] : undefined;
-  if (keys?.length) return keys.map((key) => ({ key, label: labels.get(key) ?? key }));
-  return (data.meta?.axes ?? AXES).map((a: { key: string; label: string }) => ({
-    key: a.key,
-    label: a.label,
-  }));
+  return axesForLiveRole(role);
 }
 
 /** Rangos de los ejes calculados sobre un conjunto de jugadores. */
 export function computeBounds(nodes: Player[]): Bounds {
   const b: Bounds = {};
-  for (const a of AXES) {
-    const vals = nodes.map((n) => Number(n[a.key as keyof Player] ?? 0));
-    b[a.key] = { min: Math.min(...vals), max: Math.max(...vals) };
+  for (const key of METRIC_KEYS) {
+    if (!nodes.length) {
+      b[key] = { min: 0, max: 1 };
+      continue;
+    }
+    const vals = nodes.map((n) => metricNumber(n, key));
+    b[key] = { min: Math.min(...vals), max: Math.max(...vals) };
   }
   return b;
 }
 
 /**
- * Bounds del macro-rol del jugador seleccionado, con degradacion elegante:
- * JSON -> by_role[role] -> by_role calculado de los nodos del rol -> global.
+ * Bounds reales del macro-rol: `liveBounds` rechaza los rangos 0..1 heredados
+ * y calcula min/max sobre los valores vivos de los nodos de ese rol.
  */
 export function boundsForRole(data: GraphData, role?: string): Bounds {
-  const roleBounds = data.bounds?.by_role;
-  if (role && roleBounds?.[role]) return roleBounds[role];
-  if (role) {
-    const sameRole = data.nodes.filter((n) => n.role === role);
-    if (sameRole.length) return computeBounds(sameRole);
+  const liveData = data as unknown as ScoutingData;
+  const liveRole = role ?? "";
+  const bounds: Bounds = {};
+  for (const key of METRIC_KEYS) {
+    bounds[key] = liveBounds(liveData, liveRole, key);
   }
-  if (data.bounds?.global) return data.bounds.global;
-  return computeBounds(data.nodes);
+  return bounds;
 }
 
 export function normalize(val: number, key: string, bounds: Bounds): number {
@@ -135,8 +133,8 @@ export function cosineSimilarity(a: Player, b: Player, bounds: Bounds): number {
   let na = 0;
   let nb = 0;
   for (const ax of AXES) {
-    const va = normalize(Number(a[ax.key as keyof Player] ?? 0), ax.key, bounds);
-    const vb = normalize(Number(b[ax.key as keyof Player] ?? 0), ax.key, bounds);
+    const va = normalize(metricNumber(a, ax.key), ax.key, bounds);
+    const vb = normalize(metricNumber(b, ax.key), ax.key, bounds);
     dot += va * vb;
     na += va * va;
     nb += vb * vb;

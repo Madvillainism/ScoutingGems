@@ -1,9 +1,16 @@
 ---
 import graphData from "../data/scouting_graph_data.json";
+import { METRIC_KEYS, METRIC_LABELS } from "../lib/data";
 
 const nodes = graphData.nodes as any[];
 const roles = (graphData.meta?.roles ??
   [...new Set(nodes.map((n) => n.role).filter(Boolean))]) as string[];
+// El formulario usa las claves reales del dataset; las etiquetas viven en data.ts.
+const metricInputs = METRIC_KEYS.map((key) => ({
+  key,
+  label: METRIC_LABELS[key] ?? key,
+  step: key === "xa" || key === "np_xg" ? "0.001" : "0.01",
+}));
 ---
 
 <section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
@@ -38,46 +45,12 @@ const roles = (graphData.meta?.roles ??
       <label class="text-xs text-slate-400" for="sq-mins">Minutos</label>
       <input id="sq-mins" required type="number" step="1" min="0" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
     </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-passacc">Prec. Pase %</label>
-      <input id="sq-passacc" required type="number" step="0.1" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-passes">Pases/90</label>
-      <input id="sq-passes" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-prog">Pases Prog/90</label>
-      <input id="sq-prog" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-cross">Centros/90</label>
-      <input id="sq-cross" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-key">Pases Clave/90</label>
-      <input id="sq-key" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-carries">Conducciones/90</label>
-      <input id="sq-carries" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-def">Acc. Def/90</label>
-      <input id="sq-def" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-shots">Tiros/90</label>
-      <input id="sq-shots" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-clear">Despejes/90</label>
-      <input id="sq-clear" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
-    <div>
-      <label class="text-xs text-slate-400" for="sq-inter">Intercepciones/90</label>
-      <input id="sq-inter" required type="number" step="0.01" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
-    </div>
+    {metricInputs.map((metric) => (
+      <div>
+        <label class="text-xs text-slate-400" for={`sq-metric-${metric.key}`}>{metric.label}</label>
+        <input id={`sq-metric-${metric.key}`} required type="number" step={metric.step} min="0" class="w-full mt-1 bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]" />
+      </div>
+    ))}
 
     <div class="md:col-span-4 flex flex-wrap items-center gap-3 mt-2">
       <button type="submit" class="bg-[#670E36] hover:bg-[#7a1a42] text-white text-sm font-medium px-4 py-2 rounded-lg transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]">
@@ -103,6 +76,7 @@ const roles = (graphData.meta?.roles ??
 </section>
 
 <script>
+  import { METRIC_KEYS, METRIC_LABELS } from "../lib/data";
   import {
     axesForRole,
     boundsForRole,
@@ -127,9 +101,30 @@ const roles = (graphData.meta?.roles ??
   const radarTitle = document.getElementById("sq-radar-title")!;
   const radarResult = document.getElementById("sq-radar-result")!;
 
+  // Plantillas guardadas antes del cambio usaban las claves heredadas (a 0 en
+  // el JSON actual). Se reasignan por posición a las claves vivas para que el
+  // radar y la similitud de esos jugadores sigan siendo útiles.
+  const LEGACY_KEYS = [
+    "pass_acc", "passes_p90", "prog_passes_p90", "crosses_p90",
+    "key_passes_p90", "carries_p90", "def_actions_p90", "shots_p90",
+    "clearances_p90", "interceptions_p90",
+  ];
+
+  function withLiveMetrics(player: any): any {
+    if (!player || typeof player !== "object") return player;
+    if (METRIC_KEYS.some((key) => typeof player[key] === "number")) return player;
+    const live = { ...player };
+    METRIC_KEYS.forEach((key, i) => {
+      const value = Number(player[LEGACY_KEYS[i]]);
+      if (Number.isFinite(value)) live[key] = value;
+    });
+    return live;
+  }
+
   function loadSquad(): any[] {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      const squad = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(squad) ? squad.map(withLiveMetrics) : [];
     } catch {
       return [];
     }
@@ -160,7 +155,8 @@ const roles = (graphData.meta?.roles ??
       let anchor = "middle";
       if (lab.x < cx - 15) anchor = "end";
       if (lab.x > cx + 15) anchor = "start";
-      html += `<text x="${lab.x.toFixed(1)}" y="${lab.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9" font-weight="500">${ax.label}</text>`;
+      const label = METRIC_LABELS[ax.key] ?? ax.label;
+      html += `<text x="${lab.x.toFixed(1)}" y="${lab.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9" font-weight="500">${label}</text>`;
     });
     if (p2) {
       const pts = axes.map((ax: any, i: number) => { const p = getCoords(i, norm(p2[ax.key], ax.key)); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(" ");
@@ -263,24 +259,18 @@ const roles = (graphData.meta?.roles ??
     e.preventDefault();
     const val = (id: string) => Number((document.getElementById(id) as HTMLInputElement).value);
     const role = (document.getElementById("sq-role") as HTMLSelectElement).value;
-    const player = {
+    const player: Record<string, string | number> = {
       id: Date.now(),
       name: (document.getElementById("sq-name") as HTMLInputElement).value.trim(),
       team: (document.getElementById("sq-team") as HTMLInputElement).value.trim(),
       role,
       position: role,
       minutes: val("sq-mins"),
-      pass_acc: val("sq-passacc"),
-      passes_p90: val("sq-passes"),
-      prog_passes_p90: val("sq-prog"),
-      crosses_p90: val("sq-cross"),
-      key_passes_p90: val("sq-key"),
-      carries_p90: val("sq-carries"),
-      def_actions_p90: val("sq-def"),
-      shots_p90: val("sq-shots"),
-      clearances_p90: val("sq-clear"),
-      interceptions_p90: val("sq-inter"),
     };
+    // Una única fuente de claves: la de las métricas vivas del dataset.
+    for (const key of METRIC_KEYS) {
+      player[key] = val(`sq-metric-${key}`);
+    }
     const squad = loadSquad();
     squad.push(player);
     saveSquad(squad);

@@ -56,6 +56,7 @@ const roles = (graphData.meta?.roles ??
 </section>
 
 <script>
+  import { METRIC_LABELS } from "../lib/data";
   import {
     axesForRole,
     boundsForRole,
@@ -70,8 +71,8 @@ const roles = (graphData.meta?.roles ??
   const nodes = rawData.nodes as any[];
   // El JSON actual guarda las aristas dentro de models, no en la raíz.
   const links = (rawData.models?.cosine_baseline?.links ?? rawData.links ?? []) as any[];
-  let axes = axesForRole(rawData);
-  let bounds = boundsForRole(rawData);
+  let axes = axesForRole(rawData, rawData.meta?.roles?.[0]);
+  let bounds = boundsForRole(rawData, rawData.meta?.roles?.[0]);
 
   const selA = document.getElementById("cmp-a") as HTMLSelectElement;
   const selB = document.getElementById("cmp-b") as HTMLSelectElement;
@@ -111,7 +112,8 @@ const roles = (graphData.meta?.roles ??
       let anchor = "middle";
       if (lab.x < cx - 15) anchor = "end";
       if (lab.x > cx + 15) anchor = "start";
-      html += `<text x="${lab.x.toFixed(1)}" y="${lab.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9" font-weight="500">${ax.label}</text>`;
+      const label = METRIC_LABELS[ax.key] ?? ax.label;
+      html += `<text x="${lab.x.toFixed(1)}" y="${lab.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#94a3b8" font-size="9" font-weight="500">${label}</text>`;
     });
     if (p2) {
       const pts = axes.map((ax: any, i: number) => { const p = getCoords(i, norm(p2[ax.key], ax.key)); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(" ");

@@ -1,5 +1,6 @@
 ---
-// Glosario contextual: se rellena en cliente segun el macro-rol seleccionado.
+// Glosario contextual: se rellena en cliente segun el macro-rol seleccionado,
+// usando las definiciones reales de las metricas 2025/26.
 ---
 
 <details class="group bg-slate-950 rounded-xl border border-slate-800 p-3">
@@ -12,27 +13,48 @@
 </details>
 
 <script>
-  import { getPlayer, loadData } from "../lib/data";
+  import {
+    axesForLiveRole,
+    getPlayer,
+    loadData,
+    METRIC_DEFINITIONS,
+    METRIC_KEYS,
+  } from "../lib/data";
   import { scoutingState } from "../lib/scoutingState";
 
   const data = loadData();
   const content = document.getElementById("legend-content")!;
 
+  // Forma tolerante a que la definicion use `tactical_context` o `tacticalContext`.
+  interface DefinitionLike {
+    label?: string;
+    unit?: string;
+    definition?: string;
+    tactical_context?: string;
+    tacticalContext?: string;
+  }
+  const definitions = METRIC_DEFINITIONS as unknown as Record<string, DefinitionLike>;
+
   function render() {
     const player = getPlayer(data, scoutingState.get("selectedPlayerId"));
-    const axes = player ? data.meta.role_axes[player.role] ?? [] : data.meta.axes;
-    content.innerHTML = axes
-      .map((axis) => {
-        const g = data.meta.metric_glossary[axis.key];
-        if (!g) return "";
+    // Con jugador, solo los ejes de su rol; sin jugador, todas las claves reales.
+    const keys: string[] = player
+      ? axesForLiveRole(player.role).map((axis) => String(axis.key))
+      : (METRIC_KEYS as readonly string[]).map((key) => String(key));
+
+    content.innerHTML = keys
+      .map((key) => {
+        const def = definitions[key];
+        if (!def) return "";
+        const tactical = def.tactical_context ?? def.tacticalContext ?? "";
         return `
           <div class="border border-slate-800 rounded-lg p-2.5">
             <div class="flex items-baseline justify-between gap-2">
-              <strong class="text-slate-200">${g.label}</strong>
-              <span class="font-mono text-[10px] text-[#95BFE5]">${g.unit}</span>
+              <strong class="text-slate-200">${def.label ?? key}</strong>
+              <span class="font-mono text-[10px] text-[#95BFE5]">${def.unit ?? ""}</span>
             </div>
-            <p class="mt-1 text-slate-400">${g.definition}</p>
-            <p class="mt-1 text-slate-500 italic">${g.tactical_context}</p>
+            <p class="mt-1 text-slate-400">${def.definition ?? ""}</p>
+            <p class="mt-1 text-slate-500 italic">${tactical}</p>
           </div>`;
       })
       .join("");

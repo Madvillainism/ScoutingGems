@@ -58,13 +58,15 @@ import ModelLegendTab from "./ModelLegendTab.astro";
 
 <script>
   import {
-    contextMultiplier,
+    axesForLiveRole,
     getPlayer,
     isCategoryJump,
     isCrossLeague,
     leagueName,
     loadData,
+    METRIC_LABELS,
     neighborsOf,
+    normalizeLiveMetric,
     pct,
   } from "../lib/data";
   import { scoutingState } from "../lib/scoutingState";
@@ -147,58 +149,39 @@ import ModelLegendTab from "./ModelLegendTab.astro";
     contextEl.innerHTML = contextCard(player, false) + (compare ? contextCard(compare, true) : "");
   }
 
-  // Ambos poligonos se normalizan con los bounds del rol del jugador principal
-  // para que la superposicion 1v1 sea comparable aunque tengan distinto rol.
+  // Cada jugador se normaliza con los bounds reales de su propio rol (via
+  // normalizeLiveMetric), asi la superposicion 1v1 compara metricas /90 reales.
   type ContextMode = "raw" | "team_adjusted";
   type RadarAxis = { key: string; label: string };
   const RADAR_CX = 230;
   const RADAR_CY = 150;
   const RADAR_RADIUS = 96;
 
+  // Tipo exacto de la clave que espera la API viva, sin depender de como se
+  // haya declarado el union de claves metricas en lib/data.ts.
+  type LiveMetricKey = Parameters<typeof normalizeLiveMetric>[2];
+
   function radarValueFor(p: PlayerNode, key: string, role: string, mode: ContextMode): number {
-    const bounds = data.bounds?.by_role?.[role]?.[key] ?? { min: 0, max: 1 };
-    const min = Number.isFinite(bounds.min) ? bounds.min : 0;
-    const max = Number.isFinite(bounds.max) ? bounds.max : 1;
-    const span = max - min || 1;
-    const value = Number(p[key] ?? 0);
-    const raw = Number.isFinite(value) ? Math.max(0, Math.min(1, (value - min) / span)) : 0;
-    if (mode === "raw") return raw;
-    const multiplier = contextMultiplier(data, p);
-    return Number.isFinite(multiplier) ? Math.max(0, Math.min(1, raw * multiplier)) : raw;
+    void role; // normalizeLiveMetric resuelve los bounds usando p.role internamente.
+    const ratio = normalizeLiveMetric(data, p, key as LiveMetricKey, mode);
+    // radarPoint espera siempre un ratio 0..1 para que el poligono tenga radio visible.
+    return Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
   }
 
-  const SHORT_LABELS: Record<string, string> = {
-    pass_acc: "Prec. pase",
-    passes_p90: "Pases/90",
-    prog_passes_p90: "Pases prog.",
-    crosses_p90: "Centros",
-    key_passes_p90: "Pases clave",
-    carries_p90: "Conducciones",
-    def_actions_p90: "Acc. def.",
-    shots_p90: "Tiros",
-    clearances_p90: "Despejes",
-    interceptions_p90: "Intercep.",
-  };
-
-  /** Los ejes del rol pueden faltar en datos parciales; nunca dejar el SVG sin ejes. */
+  /** Ejes reales del macro-rol (claves 2025/26), provistos por la API viva. */
   function radarAxesFor(player: PlayerNode): RadarAxis[] {
-    const roleAxes = data.meta.role_axes?.[player.role];
-    if (Array.isArray(roleAxes) && roleAxes.length > 0) return roleAxes;
-    const globalAxes = data.meta.axes;
-    if (Array.isArray(globalAxes) && globalAxes.length > 0) return globalAxes;
-    return Object.entries(SHORT_LABELS).map(([key, label]) => ({ key, label }));
+    return axesForLiveRole(player.role);
   }
 
   function radarLabel(axis: RadarAxis): string {
-    const raw =
-      SHORT_LABELS[axis.key] ?? data.meta.metric_glossary?.[axis.key]?.label ?? axis.label ?? axis.key;
+    const raw = METRIC_LABELS[axis.key as keyof typeof METRIC_LABELS] ?? axis.label ?? axis.key;
     return String(raw).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
   function radarFootText(mode: ContextMode): string {
     return mode === "raw"
-      ? "Métricas puras /90 (normalizadas por rol)"
-      : "Ajustado por fuerza de equipo (TSI)";
+      ? "Métricas /90 reales · normalizadas por rol"
+      : "Métricas /90 reales · ajustadas por fuerza de equipo (TSI)";
   }
 
   function radarPoint(count: number, i: number, ratio: number): { x: number; y: number } {
@@ -255,7 +238,7 @@ import ModelLegendTab from "./ModelLegendTab.astro";
     return svg;
   }
 
-  /** Ultimo recurso: si algo falla en runtime, seguir mostrando rejilla, ejes y poligono ámbar. */
+  /** Ultimo recurso: si algo falla en runtime, seguir mostrando rejilla, ejes reales y poligono ámbar. */
   function renderRadarFallback(player: PlayerNode, compare: PlayerNode | undefined, mode: ContextMode) {
     const axes = radarAxesFor(player).slice(0, 10);
     const safeRatio = (p: PlayerNode, key: string): number => {

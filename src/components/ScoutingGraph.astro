@@ -191,6 +191,7 @@ const roles = (graphData.meta?.roles ??
 
 <script>
   import cytoscape from "cytoscape";
+  import { METRIC_LABELS } from "../lib/data";
   import {
     axesForRole,
     boundsForRole,
@@ -223,7 +224,7 @@ const roles = (graphData.meta?.roles ??
   let activeCandidateData: any = null;
 
   // Rangos del macro-rol del jugador objetivo (se recalculan en cada comparativa).
-  let bounds = boundsForRole(rawData);
+  let bounds = boundsForRole(rawData, rawData.meta?.roles?.[0]);
 
   // Función generadora del Radar Comparativo en SVG puro
   function renderRadarChart(p1: any, p2: any | null) {
@@ -272,7 +273,7 @@ const roles = (graphData.meta?.roles ??
 
       svgHtml += `
         <text x="${labelPt.x.toFixed(1)}" y="${labelPt.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="${themeColors.label}" font-size="9.5" font-weight="500">
-          ${axis.label}
+          ${METRIC_LABELS[axis.key] ?? axis.label}
         </text>
       `;
     });
@@ -281,7 +282,7 @@ const roles = (graphData.meta?.roles ??
     if (p2) {
       const p2Points = radarAxes
         .map((axis, i) => {
-          const pt = getCoords(i, normalize(p2[axis.key], axis.key));
+          const pt = getCoords(i, normalize(Number(p2[axis.key] ?? 0), axis.key));
           return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
         })
         .join(" ");
@@ -291,7 +292,7 @@ const roles = (graphData.meta?.roles ??
     // 4. Polígono Jugador 1 (Objetivo - Ámbar)
     const p1Points = radarAxes
       .map((axis, i) => {
-        const pt = getCoords(i, normalize(p1[axis.key], axis.key));
+        const pt = getCoords(i, normalize(Number(p1[axis.key] ?? 0), axis.key));
         return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
       })
       .join(" ");

@@ -15,7 +15,18 @@ export type MetricKey =
   | "def_actions_p90"
   | "shots_p90"
   | "clearances_p90"
-  | "interceptions_p90";
+  | "interceptions_p90"
+  // Claves reales del dataset 2025/26 (valores por 90 salvo xA / npxG).
+  | "passes_completed"
+  | "progressive_passes"
+  | "dribbles_completed"
+  | "key_passes"
+  | "xa"
+  | "np_xg"
+  | "shots_on_target"
+  | "tackles_won"
+  | "interceptions"
+  | "clearances";
 
 export interface League {
   name: string;
@@ -54,6 +65,9 @@ export interface MetricDefinition {
   unit: string;
   definition: string;
   tactical_context: string;
+  /** Variantes toleradas por el glosario local (src/data/metricGlossary.ts). */
+  key?: string;
+  tacticalContext?: string;
 }
 
 export interface RoleAxis {
@@ -116,6 +130,17 @@ export interface PlayerNode {
   shots_p90: number;
   clearances_p90: number;
   interceptions_p90: number;
+  /** Métricas reales del dataset 2025/26 (por 90' salvo xa / np_xg). */
+  passes_completed?: number;
+  progressive_passes?: number;
+  dribbles_completed?: number;
+  key_passes?: number;
+  xa?: number;
+  np_xg?: number;
+  shots_on_target?: number;
+  tackles_won?: number;
+  interceptions?: number;
+  clearances?: number;
   [key: `origin_z${number}`]: number;
   [key: `target_z${number}`]: number;
   [key: string]: string | number | boolean | ArchetypeMixItem[] | undefined;

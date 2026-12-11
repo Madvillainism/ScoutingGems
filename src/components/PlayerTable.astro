@@ -1,10 +1,15 @@
 ---
 import graphData from "../data/scouting_graph_data.json";
+import { METRIC_KEYS, METRIC_LABELS } from "../lib/data";
 
 const nodes = graphData.nodes as any[];
 const roles = (graphData.meta?.roles ??
   [...new Set(nodes.map((n) => n.role).filter(Boolean))]) as string[];
-const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
+// Columnas de métricas reales (claves 2025/26), no las antiguas de meta.axes.
+const metricColumns = METRIC_KEYS.map((key) => ({
+  key: String(key),
+  label: METRIC_LABELS[key as keyof typeof METRIC_LABELS] ?? String(key),
+}));
 ---
 
 <section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
@@ -51,8 +56,8 @@ const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
           <th class="px-3 py-2 cursor-pointer select-none" data-sort="cluster_label">Sub-rol táctico</th>
           <th class="px-3 py-2 cursor-pointer select-none" data-sort="position">Posición</th>
           <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="minutes">Min</th>
-          {axes.map((axis) => (
-            <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort={axis.key}>{axis.label}</th>
+          {metricColumns.map((column) => (
+            <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort={column.key}>{column.label}</th>
           ))}
         </tr>
       </thead>
@@ -82,11 +87,16 @@ const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
 </section>
 
 <script>
+  import { METRIC_KEYS, METRIC_LABELS } from "../lib/data";
+
   const rawData = JSON.parse(
     document.getElementById("scouting-data")!.textContent!,
   );
   const nodes = rawData.nodes;
-  const axes = rawData.meta?.axes ?? [];
+  const metricColumns = METRIC_KEYS.map((key) => ({
+    key: String(key),
+    label: METRIC_LABELS[key as keyof typeof METRIC_LABELS] ?? String(key),
+  }));
   const clusterColorFor = (n: any) =>
     rawData.meta?.cluster_colors?.[String(n.cluster_id)] ?? "#64748b";
 
@@ -158,7 +168,7 @@ const axes = (graphData.meta?.axes ?? []) as { key: string; label: string }[];
           </td>
           <td class="px-3 py-2 text-slate-400">${n.position}</td>
           <td class="px-3 py-2 text-right font-mono">${n.minutes}</td>
-          ${axes.map((ax: any) => `<td class="px-3 py-2 text-right font-mono">${n[ax.key]}</td>`).join("")}
+          ${metricColumns.map((col) => `<td class="px-3 py-2 text-right font-mono">${n[col.key] ?? "—"}</td>`).join("")}
         </tr>`
       )
       .join("");
