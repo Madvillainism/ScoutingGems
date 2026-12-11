@@ -376,7 +376,7 @@ const roles = (graphData.meta?.roles ??
       gravity: 0.15,
       nodeOverlap: 4,
       componentSpacing: 60,
-      numIter: 400,
+      numIter: 150,
     },
     style: [
       {
@@ -442,11 +442,41 @@ const roles = (graphData.meta?.roles ??
     baseZoom = cy.zoom();
   }
 
+  // El CSS global ya respeta `prefers-reduced-motion`; Cytoscape dibuja en
+  // canvas y no se ve afectado por esas reglas, así que se comprueba aquí.
+  function reducedMotion(): boolean {
+    return (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  // Estado de las animaciones de realce del tap. Se guarda para poder retirar
+  // los bypasses de estilo al cancelar y no dejar el grafo con estilos sucios.
+  let pulseNode: any = null;
+  let pulseToken = 0;
+  let highlightEdges: any = null;
+
+  function clearTapAnimations() {
+    pulseToken++;
+    if (pulseNode) {
+      pulseNode.stop();
+      pulseNode.removeStyle("border-width border-color");
+      pulseNode = null;
+    }
+    if (highlightEdges) {
+      highlightEdges.stop();
+      highlightEdges.removeStyle("line-color opacity width");
+      highlightEdges = null;
+    }
+  }
+
   // Invalida callbacks tardíos y detiene la animación de viewport en curso.
   // cy.stop() afecta al core (viewport), no a las animaciones de posición.
   function cancelAutoFocus(): number {
     const token = ++focusToken;
     cy.stop(true, false);
+    clearTapAnimations();
     return token;
   }
 
@@ -480,25 +510,46 @@ const roles = (graphData.meta?.roles ??
       x: n.position("x"),
       y: n.position("y"),
     }));
-    for (let iter = 0; iter < 250; iter++) {
+    // Rejilla espacial: solo se comparan nodos de celdas vecinas. Evita el
+    // coste O(n²) con 1752 nodos en cada iteración.
+    for (let iter = 0; iter < 60; iter++) {
+      const grid = new Map<string, number[]>();
+      items.forEach((p, i) => {
+        const key = `${Math.floor(p.x / minDistance)},${Math.floor(p.y / minDistance)}`;
+        const bucket = grid.get(key);
+        if (bucket) bucket.push(i);
+        else grid.set(key, [i]);
+      });
+
       let moved = false;
       for (let i = 0; i < items.length; i++) {
-        for (let j = i + 1; j < items.length; j++) {
-          const a = items[i];
-          const b = items[j];
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist >= minDistance) continue;
-          const angle = dist < 0.001 ? ((i * 7 + j * 13) % 360) * (Math.PI / 180) : Math.atan2(dy, dx);
-          const push = (minDistance - dist) / 2;
-          const ux = Math.cos(angle) * push;
-          const uy = Math.sin(angle) * push;
-          a.x -= ux;
-          a.y -= uy;
-          b.x += ux;
-          b.y += uy;
-          moved = true;
+        const a = items[i];
+        const gx = Math.floor(a.x / minDistance);
+        const gy = Math.floor(a.y / minDistance);
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const bucket = grid.get(`${gx + ox},${gy + oy}`);
+            if (!bucket) continue;
+            for (const j of bucket) {
+              if (j <= i) continue;
+              const b = items[j];
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist >= minDistance) continue;
+              const angle = dist < 0.001
+                ? ((i * 7 + j * 13) % 360) * (Math.PI / 180)
+                : Math.atan2(dy, dx);
+              const push = (minDistance - dist) / 2;
+              const ux = Math.cos(angle) * push;
+              const uy = Math.sin(angle) * push;
+              a.x -= ux;
+              a.y -= uy;
+              b.x += ux;
+              b.y += uy;
+              moved = true;
+            }
+          }
         }
       }
       if (!moved) break;
@@ -796,9 +847,159 @@ const roles = (graphData.meta?.roles ??
     if (refit) fitViewport();
   }
 
+  // Encuadre del egonet: el jugador seleccionado y hasta 5 vecinos Top-5 del
+  // modelo activo. Se calcula la caja envolvente en coordenadas del grafo y se
+  // traduce a zoom con el tamaño real del contenedor, con un suelo garantizado
+  // para que el acercamiento sea siempre notorio.
+  function focusEgonet(node: any, token: number) {
+    if (!node.visible()) return; // nodo filtrado: no se encuadra
+
+    const edges = node
+      .connectedEdges()
+      .filter((e: any) => e.visible() && e.data("view") === currentView)
+      .toArray()
+      .sort((a: any, b: any) => (b.data("weight") ?? 0) - (a.data("weight") ?? 0));
+
+    const seen = new Set<string>([node.id()]);
+    const neighborNodes: any[] = [];
+    for (const edge of edges) {
+      const other = edge.source().id() === node.id() ? edge.target() : edge.source();
+      const id = other.id();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      neighborNodes.push(other);
+      if (neighborNodes.length >= 5) break;
+    }
+
+    let zoom: number;
+
+    if (neighborNodes.length === 0) {
+      // Sin vecinos visibles: acercamiento fijo centrado en el nodo.
+      zoom = baseZoom * 4;
+    } else {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      [node, ...neighborNodes].forEach((n: any) => {
+        const p = n.position();
+        minX = Math.min(minX, p.x);
+        maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y);
+        maxY = Math.max(maxY, p.y);
+      });
+
+      const padding = 110; // px libres a cada lado del egonet
+      const availableW = Math.max(1, cy.width() - 2 * padding);
+      const availableH = Math.max(1, cy.height() - 2 * padding);
+      const spanW = Math.max(1, maxX - minX);
+      const spanH = Math.max(1, maxY - minY);
+      const fitZoom = Math.min(availableW / spanW, availableH / spanH);
+      zoom = Math.max(baseZoom * 4, fitZoom);
+    }
+
+    zoom = Math.min(cy.maxZoom(), Math.max(zoom, baseZoom * 4));
+
+    // `cy.animate` no acepta `center`; se calcula el pan que deja el egonet
+    // centrado: rendered = modelo * zoom + pan.
+    const focusNodes = neighborNodes.length ? [node, ...neighborNodes] : [node];
+    const centerPos = focusNodes.reduce(
+      (acc: { x: number; y: number }, n: any) => {
+        const p = n.position();
+        return { x: acc.x + p.x / focusNodes.length, y: acc.y + p.y / focusNodes.length };
+      },
+      { x: 0, y: 0 },
+    );
+    const pan = {
+      x: cy.width() / 2 - centerPos.x * zoom,
+      y: cy.height() / 2 - centerPos.y * zoom,
+    };
+
+    // Detener cualquier animación de viewport en curso antes de animar.
+    cy.stop(true, false);
+    if (reducedMotion()) {
+      cy.zoom(zoom);
+      cy.pan(pan);
+      return;
+    }
+    cy.animate(
+      { pan, zoom, queue: false },
+      {
+        duration: 350,
+        easing: "ease-out-cubic",
+        complete: () => {
+          if (token !== focusToken) cy.stop(true, false);
+        },
+      },
+    );
+  }
+
+  // Realce visible al tocar un nodo: pulso breve del borde del seleccionado y
+  // transición suave desde el estilo base hasta `.highlighted` en las aristas.
+  // Los bypasses se retiran al terminar (o al cancelar) para no dejar estilos.
+  function animateTapHighlight(node: any, edges: any, baseWidths: number[]) {
+    const token = ++pulseToken;
+    if (reducedMotion()) return; // el estado :selected / .highlighted ya basta
+
+    node.stop();
+    node.style({ "border-width": 3, "border-color": "#fef3c7" });
+    node.animate(
+      { style: { "border-width": 4, "border-color": "#F77F00" } },
+      {
+        duration: 180,
+        easing: "ease-out-cubic",
+        queue: false,
+        complete: () => {
+          if (token !== pulseToken) return;
+          node.animate(
+            { style: { "border-width": 3, "border-color": "#fef3c7" } },
+            {
+              duration: 170,
+              easing: "ease-out-cubic",
+              queue: false,
+              complete: () => {
+                if (token !== pulseToken) return;
+                node.removeStyle("border-width border-color");
+                if (pulseNode === node) pulseNode = null;
+              },
+            },
+          );
+        },
+      },
+    );
+    pulseNode = node;
+
+    if (edges.empty()) return;
+    highlightEdges = edges;
+    edges.forEach((edge: any, i: number) => {
+      edge.stop();
+      edge
+        .style({
+          "line-color": themeColors.edge,
+          opacity: themeColors.edgeOpacity,
+          width: baseWidths[i] ?? 2,
+        })
+        .animate(
+          { style: { "line-color": "#f59e0b", opacity: 1, width: 3.5 } },
+          {
+            duration: 200,
+            easing: "ease-out-cubic",
+            queue: false,
+            complete: () => {
+              if (token !== pulseToken) return;
+              edge.removeStyle("line-color opacity width");
+            },
+          },
+        );
+    });
+  }
+
   cy.on("tap", "node", (evt) => {
     try {
     const node = evt.target;
+    // Cancelar antes de separar/animar para no detener las animaciones que
+    // acabamos de iniciar en este mismo tap.
+    const tokenForFocus = cancelAutoFocus();
     restorePositions(false);
     separateAround(node);
     cy.nodes().removeClass("labeled");
@@ -813,29 +1014,18 @@ const roles = (graphData.meta?.roles ??
     const activeEdges = node
       .connectedEdges()
       .filter((e: any) => e.visible() && e.data("view") === currentView);
+    // Ancho base antes de aplicar la clase: la transición arranca del estilo
+    // real de cada arista y no del valor fijo de `.highlighted`.
+    const baseWidths = activeEdges.map((e: any) => Number(e.style("width")) || 2);
     activeEdges.addClass("highlighted");
     // Ocultar todas las aristas que no tocan el nodo seleccionado.
     applyFilters();
 
-    // Foco automático sobre el nodo: 2,2x el zoom del grafo completo centrado
-    // en él. El token invalida este callback si cambia la selección o el modelo.
-    const tokenForFocus = cancelAutoFocus();
-    if (node.visible()) {
-      cy.animate(
-        {
-          zoom: Math.min(cy.maxZoom(), baseZoom * 2.2),
-          center: { eles: node },
-          queue: false,
-        },
-        {
-          duration: 350,
-          easing: "ease-out-cubic",
-          complete: () => {
-            if (tokenForFocus !== focusToken) cy.stop(true, false);
-          },
-        },
-      );
-    }
+    // Realce del tap y encuadre del egonet solapados con la separación de
+    // vecinos. El token invalida ambos si cambia la selección, el modelo o el
+    // usuario toma el control del viewport.
+    animateTapHighlight(node, activeEdges, baseWidths);
+    focusEgonet(node, tokenForFocus);
 
     document.getElementById("p-name")!.textContent = d.name;
     document.getElementById("p-meta")!.textContent =

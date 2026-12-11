@@ -72,7 +72,8 @@ const roles = (graphData.meta?.roles ??
 
   const rawData = JSON.parse(document.getElementById("cmp-json")!.textContent!);
   const nodes = rawData.nodes as any[];
-  const links = rawData.links as any[];
+  // El JSON actual guarda las aristas dentro de models, no en la raíz.
+  const links = (rawData.models?.cosine_baseline?.links ?? rawData.links ?? []) as any[];
   let axes = axesForRole(rawData);
   let bounds = boundsForRole(rawData);
 
