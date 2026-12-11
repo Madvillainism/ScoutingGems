@@ -5,6 +5,16 @@ import type { ScoutingData } from "../types/scouting";
 const data = graphData as unknown as ScoutingData;
 const roles = data.meta.roles;
 const modelKeys = Object.keys(data.models);
+const leagueCodes = [...new Set(data.nodes.map((n) => n.league_id))].sort();
+const LEAGUE_LABELS: Record<string, string> = {
+  "ENG-PL": "Premier League",
+  "ENG-CH": "EFL Championship",
+  "ENG-C": "EFL Championship",
+  "ESP-LL2": "LaLiga Hypermotion",
+  "SPA-PD": "LaLiga",
+  "SPA-SD": "LaLiga Hypermotion",
+};
+const leagueLabel = (code: string) => LEAGUE_LABELS[code] ?? code;
 ---
 
 <section class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4">
@@ -32,8 +42,7 @@ const modelKeys = Object.keys(data.models);
       <label for="hud-league" class="text-[11px] text-slate-400">Liga</label>
       <select id="hud-league" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
         <option value="ALL">Todas</option>
-        <option value="ENG-PL">Premier League</option>
-        <option value="ENG-CH">EFL Championship</option>
+        {leagueCodes.map((code) => <option value={code}>{leagueLabel(code)}</option>)}
       </select>
     </div>
     <div>
@@ -156,7 +165,7 @@ const modelKeys = Object.keys(data.models);
   search.addEventListener("keydown", (event) => {
     if (event.key === "Enter") activateFromSearch(true);
   });
-  league.addEventListener("change", () => scoutingState.set("leagueFilter", league.value as "ALL" | "ENG-PL" | "ENG-CH"));
+  league.addEventListener("change", () => scoutingState.set("leagueFilter", league.value));
   role.addEventListener("change", () => scoutingState.set("roleFilter", role.value));
   hybrids.addEventListener("change", () => scoutingState.set("highlightHybridsOnly", hybrids.checked));
   rawBtn.addEventListener("click", () => scoutingState.set("contextMode", "raw"));
@@ -173,9 +182,10 @@ const modelKeys = Object.keys(data.models);
     renderStatus();
   });
 
-  const byLeague = (id: string) => data.nodes.filter((n) => n.league_id === id).length;
-  countsEl.textContent =
-    `${data.nodes.length} Total · ${byLeague("ENG-PL")} PL · ${byLeague("ENG-CH")} CH`;
+  const counts = [...new Set(data.nodes.map((n) => n.league_id))]
+    .sort()
+    .map((code) => `${data.nodes.filter((n) => n.league_id === code).length} ${code}`);
+  countsEl.textContent = `${data.nodes.length} Total · ${counts.join(" · ")}`;
 
   applyTheme();
   renderMetrics();

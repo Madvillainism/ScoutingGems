@@ -4,7 +4,7 @@ export interface ScoutingState {
   activeModel: ModelKey;
   selectedPlayerId: number | null;
   comparePlayerId: number | null;
-  leagueFilter: "ALL" | "ENG-PL" | "ENG-CH";
+  leagueFilter: "ALL" | string;
   roleFilter: "ALL" | string;
   contextMode: "raw" | "team_adjusted";
   highlightHybridsOnly: boolean;
