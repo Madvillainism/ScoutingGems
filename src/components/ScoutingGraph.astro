@@ -314,6 +314,22 @@ const roles = (graphData.meta?.roles ??
     graphsage: "graphsage",
     lightgcn: "lightgcn",
   };
+  const MODEL_VIEWS = Object.keys(MODEL_KEYS);
+
+  // Contrato único para los cuatro modelos: no hay x/y ni links en la raíz.
+  // positions[id] = [x, y] y links = [{ source, target, weight }].
+  function modelFor(view: string): any {
+    return rawData.models?.[MODEL_KEYS[view] ?? view] ?? {};
+  }
+
+  function modelPosition(view: string, id: string): { x: number; y: number } | null {
+    const pos = modelFor(view).positions?.[id];
+    if (!pos) return null;
+    const x = Array.isArray(pos) ? Number(pos[0]) : Number(pos?.x);
+    const y = Array.isArray(pos) ? Number(pos[1]) : Number(pos?.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return { x: x * 450, y: y * 450 };
+  }
 
   const clusterColor = (node: any) =>
     rawData.meta?.cluster_colors?.[String(node.cluster_id)] ?? "#64748b";
@@ -328,19 +344,10 @@ const roles = (graphData.meta?.roles ??
         colorCluster: clusterColor(n),
         displayColor: roleColor(rawData, n.role),
       },
-      position: { x: n.x * 450, y: n.y * 450 },
+      position: modelPosition("knn", String(n.id)) ?? { x: 0, y: 0 },
     })),
-    ...rawData.links.map((l: any, idx: number) => ({
-      data: {
-        id: `e-knn-${idx}`,
-        source: String(l.source),
-        target: String(l.target),
-        weight: l.weight,
-        view: "knn",
-      },
-    })),
-    ...["umap", "graphsage", "lightgcn"].flatMap((view) =>
-      (rawData.models?.[MODEL_KEYS[view]]?.links ?? []).map((l: any, idx: number) => ({
+    ...MODEL_VIEWS.flatMap((view) =>
+      (modelFor(view).links ?? []).map((l: any, idx: number) => ({
         data: {
           id: `e-${view}-${idx}`,
           source: String(l.source),
@@ -426,6 +433,44 @@ const roles = (graphData.meta?.roles ??
   cy.fit(cy.elements(), 45);
   cy.center();
 
+  // Zoom de referencia del grafo completo. Se recaptura tras cada fit para que
+  // el foco automático escale siempre sobre el encuadre vigente.
+  let baseZoom = cy.zoom();
+  let focusToken = 0;
+
+  function captureBaseZoom() {
+    baseZoom = cy.zoom();
+  }
+
+  // Invalida callbacks tardíos y detiene la animación de viewport en curso.
+  // cy.stop() afecta al core (viewport), no a las animaciones de posición.
+  function cancelAutoFocus(): number {
+    const token = ++focusToken;
+    cy.stop(true, false);
+    return token;
+  }
+
+  function fitViewport() {
+    cy.fit(cy.elements(), 45);
+    cy.center();
+    applyScreenSizes();
+    captureBaseZoom();
+  }
+
+  // El usuario retoma el control del viewport: cancela el foco automático.
+  // Se usan eventos de interacción (no `pan`/`zoom`, que también emiten los
+  // cambios programáticos y cancelarían nuestra propia animación).
+  cy.on("wheel scrollzoom pinchzoom dragpan", () => {
+    cancelAutoFocus();
+  });
+  cy.on("touchstart mousedown", (evt) => {
+    if (evt.target === cy) cancelAutoFocus();
+  });
+  cy.on("pan zoom", (evt) => {
+    // Solo interacción real: fit/center/animate emiten pan/zoom sin originalEvent.
+    if ((evt as any).originalEvent) cancelAutoFocus();
+  });
+
   // Relajación de colisiones en coordenadas de pantalla: garantiza que ningún
   // par de nodos quede a menos de 34 px tras el zoom aplicado por `fit`.
   function relaxOverlaps() {
@@ -496,7 +541,6 @@ const roles = (graphData.meta?.roles ??
   cy.nodes().forEach((n) => {
     basePositions.set(n.id(), { ...n.position() });
   });
-  const knnPositions = new Map(basePositions);
   let separatedFor: string | null = null;
 
   function restorePositions(animate = true) {
@@ -661,8 +705,9 @@ const roles = (graphData.meta?.roles ??
   function applyView(view: string) {
     if (view === currentView) return;
     const token = ++transitionToken;
+    cancelAutoFocus();
     currentView = view;
-    clearSelection(false);
+    clearSelection(false, false);
     updateViewLabels();
 
     cy.style()
@@ -673,21 +718,10 @@ const roles = (graphData.meta?.roles ??
       .update();
 
     // Todos los modelos usan el mismo contrato: positions[id] = [x, y].
-    const modelPositions = rawData.models?.[MODEL_KEYS[view]]?.positions ?? {};
     const targets = new Map<string, { x: number; y: number }>();
     cy.nodes().forEach((n: any) => {
-      if (view !== "knn") {
-        const pos = modelPositions[n.id()];
-        if (pos) {
-          const x = Array.isArray(pos) ? Number(pos[0]) : Number(pos.x);
-          const y = Array.isArray(pos) ? Number(pos[1]) : Number(pos.y);
-          targets.set(n.id(), { x: x * 450, y: y * 450 });
-        }
-      } else {
-        // Las posiciones k-NN ya estan en unidades del modelo (no normalizadas).
-        const pos = knnPositions.get(n.id());
-        if (pos) targets.set(n.id(), { ...pos });
-      }
+      const pos = modelPosition(view, n.id());
+      if (pos) targets.set(n.id(), pos);
     });
     if (!targets.size) return;
 
@@ -704,10 +738,13 @@ const roles = (graphData.meta?.roles ??
     // la transicion calcula un zoom erroneo y la relajacion se dispara.
     setTimeout(() => {
       if (token !== transitionToken) return;
+      // Cualquier foco iniciado durante la transición queda invalidado.
+      cancelAutoFocus();
       cy.fit(cy.elements(), 45);
       relaxOverlaps();
       cy.fit(cy.elements(), 45);
       applyScreenSizes();
+      captureBaseZoom();
       basePositions = new Map<string, { x: number; y: number }>();
       cy.nodes().forEach((n: any) => {
         basePositions.set(n.id(), { ...n.position() });
@@ -734,7 +771,8 @@ const roles = (graphData.meta?.roles ??
   }
   updateViewLabels();
 
-  function clearSelection(animateRestore = true) {
+  function clearSelection(animateRestore = true, refit = true) {
+    cancelAutoFocus();
     cy.elements().unselect();
     cy.elements().removeClass("highlighted dimmed");
     cy.nodes().removeClass("labeled hovered");
@@ -755,6 +793,7 @@ const roles = (graphData.meta?.roles ??
       '<text x="160" y="135" text-anchor="middle" fill="#64748b" font-size="12">Esperando selección de nodo...</text>';
     restorePositions(animateRestore);
     applyFilters();
+    if (refit) fitViewport();
   }
 
   cy.on("tap", "node", (evt) => {
@@ -777,6 +816,26 @@ const roles = (graphData.meta?.roles ??
     activeEdges.addClass("highlighted");
     // Ocultar todas las aristas que no tocan el nodo seleccionado.
     applyFilters();
+
+    // Foco automático sobre el nodo: 2,2x el zoom del grafo completo centrado
+    // en él. El token invalida este callback si cambia la selección o el modelo.
+    const tokenForFocus = cancelAutoFocus();
+    if (node.visible()) {
+      cy.animate(
+        {
+          zoom: Math.min(cy.maxZoom(), baseZoom * 2.2),
+          center: { eles: node },
+          queue: false,
+        },
+        {
+          duration: 350,
+          easing: "ease-out-cubic",
+          complete: () => {
+            if (tokenForFocus !== focusToken) cy.stop(true, false);
+          },
+        },
+      );
+    }
 
     document.getElementById("p-name")!.textContent = d.name;
     document.getElementById("p-meta")!.textContent =
@@ -951,7 +1010,12 @@ const roles = (graphData.meta?.roles ??
 
   document.getElementById("reset-btn")!.addEventListener("click", () => {
     clearSelection();
-    cy.fit(undefined, 45);
+    // clearSelection() ya cancela el foco y reencuadra; se fija de nuevo el
+    // viewport para el botón "Centrar Grafo" y se recaptura el zoom base.
+    cancelAutoFocus();
+    cy.fit(cy.elements(), 45);
     cy.center();
+    applyScreenSizes();
+    captureBaseZoom();
   });
 </script>

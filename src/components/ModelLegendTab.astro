@@ -1,0 +1,115 @@
+---
+// Glosario fijo de modelos y métricas; los valores se leen del modelo activo.
+---
+
+<details class="group bg-slate-950 rounded-xl border border-slate-800 p-3">
+  <summary class="cursor-pointer text-sm font-semibold text-[#95BFE5] list-none flex items-center justify-between">
+    Glosario de modelos y métricas
+    <span class="text-slate-500 group-open:rotate-180 transition-transform">▾</span>
+  </summary>
+  <div id="model-legend-content" class="mt-3 space-y-3 text-xs text-slate-300">
+  </div>
+</details>
+
+<script>
+  import { getModel, loadData, pct } from "../lib/data";
+  import { scoutingState } from "../lib/scoutingState";
+  import type { ModelKey, ModelMetrics } from "../types/scouting";
+
+  const data = loadData();
+  const content = document.getElementById("model-legend-content")!;
+
+  const MODELS: ReadonlyArray<{ key: ModelKey; description: string }> = [
+    {
+      key: "cosine_baseline",
+      description: "Similitud coseno directa entre vectores de características. Vecinos k-NN jugador a jugador.",
+    },
+    {
+      key: "umap_clustering",
+      description: "Proximidad en la proyección UMAP y partición KMeans. Vecinos Top-K en el espacio reducido.",
+    },
+    {
+      key: "graphsage",
+      description: "Embeddings de 32 dimensiones con dos capas SAGEConv y link prediction auto-supervisado desde el k-NN base.",
+    },
+    {
+      key: "lightgcn",
+      description: "Co-ocurrencia ponderada jugador y característica. Grafo bipartito de 10 métricas y 24 zonas, tres capas simétricas y BPR.",
+    },
+  ];
+
+  const METRICS: ReadonlyArray<{
+    key: keyof ModelMetrics;
+    label: string;
+    description: string;
+  }> = [
+    {
+      key: "purity_at_5",
+      label: "purity@5",
+      description: "Coherencia de los cinco vecinos con cluster_id.",
+    },
+    {
+      key: "role_purity_at_5",
+      label: "role_purity@5",
+      description: "Coherencia de los cinco vecinos con el macro-rol.",
+    },
+    {
+      key: "cross_role_neighbor_rate",
+      label: "cross_role_neighbor_rate",
+      description: "Fracción de vecinos de otro macro-rol.",
+    },
+    {
+      key: "cross_league_neighbor_rate",
+      label: "cross_league_neighbor_rate",
+      description: "Fracción de vecinos de otra competición.",
+    },
+  ];
+
+  function render() {
+    const active = scoutingState.get("activeModel");
+
+    const modelCards = MODELS.map((model) => {
+      const metrics = getModel(data, model.key).metrics;
+      const isActive = model.key === active;
+      const cardClass = isActive
+        ? "border-[#95BFE5] bg-slate-900"
+        : "border-slate-800";
+      const titleClass = isActive ? "text-[#95BFE5]" : "text-slate-200";
+      const activeTag = isActive
+        ? '<span class="text-[10px] text-[#95BFE5]">activo</span>'
+        : "";
+      return `
+        <div class="rounded-lg border p-2.5 ${cardClass}">
+          <div class="flex items-baseline justify-between gap-2">
+            <strong class="font-mono text-[11px] ${titleClass}">${model.key}</strong>
+            ${activeTag}
+          </div>
+          <p class="mt-1 text-slate-400">${model.description}</p>
+          <p class="mt-1 font-mono text-[10px] text-slate-500">purity@5 ${pct(metrics.purity_at_5)}</p>
+        </div>`;
+    }).join("");
+
+    const activeMetrics = getModel(data, active).metrics;
+    const metricCards = METRICS.map((metric) => `
+      <div class="border border-slate-800 rounded-lg p-2.5">
+        <div class="flex items-baseline justify-between gap-2">
+          <strong class="font-mono text-[11px] text-slate-200">${metric.label}</strong>
+          <span class="font-mono text-[10px] text-[#95BFE5]">${pct(activeMetrics[metric.key] ?? 0)}</span>
+        </div>
+        <p class="mt-1 text-slate-400">${metric.description}</p>
+      </div>`).join("");
+
+    content.innerHTML = `
+      <div>
+        <p class="mb-2 font-semibold text-slate-400">Modelos</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${modelCards}</div>
+      </div>
+      <div>
+        <p class="mb-2 font-semibold text-slate-400">Métricas de ${active}</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${metricCards}</div>
+      </div>`;
+  }
+
+  scoutingState.subscribe("change", render);
+  render();
+</script>

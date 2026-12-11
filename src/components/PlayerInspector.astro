@@ -1,7 +1,6 @@
 ---
 import MetricLegendTab from "./MetricLegendTab.astro";
-
-const base = import.meta.env.BASE_URL;
+import ModelLegendTab from "./ModelLegendTab.astro";
 ---
 
 <section class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4 md:p-6">
@@ -33,7 +32,6 @@ const base = import.meta.env.BASE_URL;
   </div>
 
   <div class="flex flex-wrap items-center gap-2 mt-5">
-    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold mr-1">Capa espacial</span>
     <button type="button" data-layer="origin" class="spatial-tab px-3 py-1.5 rounded-lg text-xs bg-[#670E36] text-white">Origen de Acción</button>
     <button type="button" data-layer="target" class="spatial-tab px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300">Destino / Progresión</button>
     <button type="button" data-layer="diff" class="spatial-tab px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed" disabled title="Selecciona un jugador comparado para activar el diferencial">Diferencial 1v1 (A − B)</button>
@@ -41,40 +39,8 @@ const base = import.meta.env.BASE_URL;
   <div id="inspector-maps" class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-3"></div>
 
   <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-800 pt-3 text-[11px] text-slate-400">
-    <span class="font-semibold text-[#95BFE5]">Leyenda de zonas de acción (4×3)</span>
     <span>Eje X: <strong class="text-slate-300">DEF → MED → ATA</strong></span>
     <span>Eje Y: <strong class="text-slate-300">IZQ · CENT · DER</strong></span>
-    <span class="flex items-center gap-1.5">
-      Probabilidad
-      <i class="w-20 h-2 rounded-full" style="background:linear-gradient(90deg,#670E36,#95BFE5,#38BDF8)"></i>
-      baja → alta
-    </span>
-    <span>ⓘ = distribución estimada (prior XY)</span>
-  </div>
-
-  <div id="inspector-figures" class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-4">
-    <figure class="bg-slate-900/60 rounded-xl border border-slate-800 p-3">
-      <img
-        src={`${base}/figures/spatial_4x3_pl_sample.png`}
-        alt="Mapa de calor 4x3 de origen y destino de acción de un jugador de Premier League con tracking real StatsBomb"
-        class="w-full h-auto rounded-lg"
-        loading="lazy"
-      />
-      <figcaption class="mt-2 text-[11px] text-slate-400">
-        Premier League · tracking XY real de StatsBomb (ejemplo)
-      </figcaption>
-    </figure>
-    <figure class="bg-slate-900/60 rounded-xl border border-slate-800 p-3">
-      <img
-        src={`${base}/figures/spatial_4x3_ch_prior_sample.png`}
-        alt="Mapa de calor 4x3 con prior espacial transferido por arquetipo de rol para un jugador de Championship"
-        class="w-full h-auto rounded-lg"
-        loading="lazy"
-      />
-      <figcaption class="mt-2 text-[11px] text-slate-400">
-        EFL Championship · prior espacial por arquetipo de rol (ejemplo)
-      </figcaption>
-    </figure>
   </div>
 
   <div class="mt-6">
@@ -84,7 +50,10 @@ const base = import.meta.env.BASE_URL;
     <div id="inspector-neighbors" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
   </div>
 
-  <div class="mt-6"><MetricLegendTab /></div>
+  <div class="mt-6 space-y-3">
+    <MetricLegendTab />
+    <ModelLegendTab />
+  </div>
 </section>
 
 <script>
@@ -244,6 +213,8 @@ const base = import.meta.env.BASE_URL;
 
   type SpatialLayer = "origin" | "target" | "diff";
   let spatialLayer: SpatialLayer = "origin";
+  // El diferencial hereda la ultima capa 4x3 elegida, en lugar de fijar siempre origen.
+  let diffBaseLayer: "origin" | "target" = "origin";
   const spatialTabs = [...document.querySelectorAll<HTMLButtonElement>(".spatial-tab")];
 
   function updateSpatialTabs(hasCompare: boolean) {
@@ -259,7 +230,9 @@ const base = import.meta.env.BASE_URL;
   spatialTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
       if (tab.disabled) return;
-      spatialLayer = tab.dataset.layer as SpatialLayer;
+      const layer = tab.dataset.layer as SpatialLayer;
+      if (layer !== "diff") diffBaseLayer = layer;
+      spatialLayer = layer;
       render();
     });
   });
@@ -292,7 +265,7 @@ const base = import.meta.env.BASE_URL;
   }
 
   /** Campo reglamentario StatsBomb (120×80) con heatmap 4×3 suavizado. */
-  function renderPitch(values: number[], title: string, uid: number, diff = false): string {
+  function renderPitch(values: number[], title: string, uid: number, diff = false, badge = ""): string {
     const max = Math.max(...values.map((v) => Math.abs(v)), 1e-6);
     const rowHeight = 80 / 3;
     const rects: string[] = [];
@@ -336,9 +309,9 @@ const base = import.meta.env.BASE_URL;
 
     return `
       <div class="bg-slate-900/60 rounded-xl border border-slate-800 p-3">
-        <div class="flex items-center justify-between text-xs mb-2">
-          <span class="font-semibold">${title}</span>
-          <span class="text-slate-500">120 × 80 · 4 × 3</span>
+        <div class="flex items-center justify-between gap-2 text-xs mb-2">
+          ${badge}
+          <span class="font-semibold text-right">${title}</span>
         </div>
         <svg viewBox="0 0 120 80" class="w-full h-auto rounded-lg bg-[#0b1120]" role="img" aria-label="${title}">
           <defs><filter id="heat-blur-${uid}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.85" /></filter></defs>
@@ -346,13 +319,22 @@ const base = import.meta.env.BASE_URL;
           <g filter="url(#heat-blur-${uid})">${rects.join("")}</g>
           <g>${labels.join("")}</g>
           <g stroke="rgba(255,255,255,0.30)" stroke-width="0.32" fill="none">${lines}</g>
-          <text x="117" y="78.2" text-anchor="end" fill="#95BFE5" font-size="2.6" font-weight="600">ATAQUE →</text>
         </svg>
       </div>`;
   }
 
   function renderSpatial(player: PlayerNode, compare?: PlayerNode) {
     updateSpatialTabs(!!compare);
+    const baseLayer = spatialLayer === "diff" ? diffBaseLayer : spatialLayer;
+    const prefix = baseLayer === "origin" ? "origin_z" : "target_z";
+    const layerTitle = baseLayer === "origin" ? "Origen de acción" : "Destino / Progresión";
+    const badge = (p: PlayerNode, letter: "A" | "B") =>
+      letter === "A"
+        ? `<span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-[#F77F00]/20 text-[#F77F00] font-semibold">A · ${p.name}</span>`
+        : `<span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-[#38BDF8]/20 text-[#38BDF8] font-semibold">B · ${p.name}</span>`;
+    const mirrored = player.mirrored
+      ? '<div class="md:col-span-2 text-[10px] text-[#F77F00]">Simetría especular aplicada (banda izquierda)</div>'
+      : "";
     const banner = player.spatial_imputed
       ? `<div class="md:col-span-2 border border-dashed border-[#F77F00]/60 rounded-lg px-3 py-2 text-[11px] text-slate-400 bg-[#F77F00]/5"
               title="Las métricas /90 son reales de EFL Championship 2015/16; las 24 zonas 4x3 se transfirieron desde los 5 arquetipos de rol más cercanos de la Premier League (sin tracking XY histórico en Tier 2).">
@@ -361,24 +343,31 @@ const base = import.meta.env.BASE_URL;
       : "";
 
     if (spatialLayer === "diff" && compare) {
-      const a = spatialValues(player, "origin_z");
-      const b = spatialValues(compare, "origin_z");
+      const a = spatialValues(player, prefix);
+      const b = spatialValues(compare, prefix);
       const diff = a.map((v, i) => v - b[i]);
       mapsEl.innerHTML =
-        renderPitch(a, `${player.name} · Origen`, 1) +
-        renderPitch(b, `${compare.name} · Origen`, 2) +
-        `<div class="md:col-span-2">${renderPitch(diff, "Diferencial 1v1 (A − B) · cian A / magenta B", 3, true)}</div>` +
+        renderPitch(a, layerTitle, 1, false, badge(player, "A")) +
+        renderPitch(b, layerTitle, 2, false, badge(compare, "B")) +
+        `<div class="md:col-span-2">${renderPitch(diff, `Diferencial 1v1 · A ${player.name} − B ${compare.name}`, 3, true)}</div>` +
+        '<div class="md:col-span-2 text-[11px] text-slate-400">cian = A > B · magenta = B > A</div>' +
+        mirrored +
         banner;
       return;
     }
 
-    const prefix = spatialLayer === "origin" ? "origin_z" : "target_z";
-    const title = spatialLayer === "origin" ? "Origen de acción" : "Destino / Progresión";
+    if (compare) {
+      mapsEl.innerHTML =
+        renderPitch(spatialValues(player, prefix), layerTitle, 1, false, badge(player, "A")) +
+        renderPitch(spatialValues(compare, prefix), layerTitle, 2, false, badge(compare, "B")) +
+        mirrored +
+        banner;
+      return;
+    }
+
     mapsEl.innerHTML =
-      `<div class="md:col-span-2">${renderPitch(spatialValues(player, prefix), `${player.name} · ${title}`, 1)}</div>` +
-      (player.mirrored
-        ? '<div class="md:col-span-2 text-[10px] text-[#F77F00]">Simetría especular aplicada (banda izquierda)</div>'
-        : "") +
+      `<div class="md:col-span-2">${renderPitch(spatialValues(player, prefix), `${player.name} · ${layerTitle}`, 1)}</div>` +
+      mirrored +
       banner;
   }
 
