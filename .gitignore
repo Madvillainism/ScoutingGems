@@ -18,6 +18,9 @@ pnpm-debug.log*
 
 # Local data files
 src/data/parquets_2526/
+src/data/build_parquets_2526.py
+src/data/check_parquets.py
+src/data/inspect_parquet_2526.py
 
 # Python pipeline
 pipeline/.venv/
