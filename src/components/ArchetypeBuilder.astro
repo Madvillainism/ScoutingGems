@@ -46,14 +46,8 @@ const roles = (graphData.meta?.roles ?? []) as string[];
 </details>
 
 <script>
-  import {
-    archetypeLabelFor,
-    escapeHtml,
-    loadData,
-    METRIC_LABELS,
-    normalizeLiveMetric,
-    ROLE_AXES_LIVE,
-  } from "../lib/data";
+  import { archetypeAxesFor, rankArchetypeMatches } from "../lib/archetypeBuilder";
+  import { archetypeLabelFor, escapeHtml, loadData, METRIC_LABELS } from "../lib/data";
   import { scoutingState } from "../lib/scoutingState";
 
   const data = loadData();
@@ -70,7 +64,7 @@ const roles = (graphData.meta?.roles ?? []) as string[];
   let currentRole = roleSelect.value;
 
   function axesFor(role: string): string[] {
-    return ROLE_AXES_LIVE[role]?.length ? ROLE_AXES_LIVE[role] : [];
+    return archetypeAxesFor(role);
   }
 
   function renderSliderRow(key: string): string {
@@ -117,21 +111,7 @@ const roles = (graphData.meta?.roles ?? []) as string[];
       resultsEl.innerHTML = '<p class="text-[11px] italic text-slate-500">Sin resultados.</p>';
       return;
     }
-    const target = axes.map((key) => (targetValues[key] ?? 50) / 100);
-    type LiveMetricKey = Parameters<typeof normalizeLiveMetric>[2];
-    const ranked = data.nodes
-      .filter((node) => node.role === currentRole)
-      .map((node) => {
-        const vector = axes.map((key) =>
-          normalizeLiveMetric(data, node, key as LiveMetricKey, "raw"),
-        );
-        const rmse = Math.sqrt(
-          vector.reduce((sum, value, i) => sum + (value - target[i]) ** 2, 0) / axes.length,
-        );
-        return { node, affinity: Math.max(0, Math.min(1, 1 - rmse)) };
-      })
-      .sort((a, b) => b.affinity - a.affinity)
-      .slice(0, 5);
+    const ranked = rankArchetypeMatches(data, currentRole, targetValues, 5);
 
     resultsEl.innerHTML = ranked
       .map(

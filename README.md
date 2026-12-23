@@ -17,6 +17,7 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 | **Cytoscape.js 3.35.0** | Explorador clásico de grafos (`/scouting`) |
 | **Canvas 2D + SVG nativos** | Mapa táctico interactivo, radar y campos 4×3 de la Fase 4 (sin librerías de gráficos) |
 | **@astrojs/check 0.9.12** | Comprobación de tipos (`npm run check`) |
+| **Vitest 5.1.2** | Tests unitarios y de integridad del dataset (`npm test`) |
 
 ### Pipeline de datos y modelos
 
@@ -48,6 +49,10 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 - **Transfermarkt (snapshot abierto)**: [dcaribou/transfermarkt-datasets](https://github.com/dcaribou/transfermarkt-datasets)
   (CC0-1.0, actualizado a 6 de julio de 2026). Fechas de nacimiento contrastadas y valor de
   mercado opcional de referencia, siempre con fecha y fuente; no se usa para entrenar modelos.
+  El reprocesamiento cruza nombre normalizado, club y fecha de nacimiento, y acepta nombres con
+  los mismos tokens en otro orden (p. ej. `Paik Seung-Ho` / `Seung-ho Paik`) cuando el club o la
+  temporada reciente lo confirman. El valor de mercado se recupera también por nombre exacto +
+  fecha de nacimiento aunque el jugador haya cambiado de club.
 - **StatsBomb**: [Open Data](https://github.com/statsbomb/open-data). Eventos históricos de la
   Premier League 2015/16 usados en las fases iniciales (métricas por 90' y firmas espaciales 4×3).
   StatsBomb no ha revisado ni respalda este trabajo.
@@ -68,11 +73,17 @@ datos vive en el repositorio y regenera el JSON que consume la web.
   y `links` sobre los 1.752 nodos.
 - Capas aditivas del dataset 2025/26:
   - **Edad dinámica**: `date_of_birth` (AAAA-MM-DD), `age_source` y `age_confidence`;
-    1.565 de 1.752 nodos con fecha válida (Wikidata y snapshot de Transfermarkt).
+    1.572 de 1.752 nodos con fecha válida (Wikidata, snapshot de Transfermarkt y coincidencia
+    por orden de tokens confirmada por club o temporada reciente).
   - **Arquetipos puros por rol**: GMM de 3 componentes por macro-rol (15 en total) con nombres
     descriptivos en `archetype_id`, `archetype_label`, `archetype_mix` y `archetype_confidence`.
     Se conservan `cluster_id` / `cluster_label` originales para que `purity@5` siga siendo
     trazable frente a la segmentación de referencia.
+  - **Constructor de arquetipo personalizado**: desplegable en el inspector que permite fijar
+    los 6 ejes del macro-rol con sliders 0–100 y devuelve los 5 perfiles más afines del mismo
+    rol. La afinidad es `1 − RMSE` entre el vector normalizado del jugador y el objetivo. No
+    modifica los modelos del grafo; la lógica vive en `src/lib/archetypeBuilder.ts` y está
+    cubierta por tests en `tests/`.
   - **Estadísticas ampliadas**: 29 métricas de eventing 2025/26 en `display_stats` (goles,
     asistencias, xG, npxG, xA, pases, progresión, centros, regates, defensa, etc.),
     paginadas en el inspector y ausentes de los 4 modelos de similitud.
@@ -82,8 +93,9 @@ datos vive en el repositorio y regenera el JSON que consume la web.
   - **Progresión a 3 años**: `progression_basis` (ajuste de métricas del rol, arquetipo, estilo
     y fiabilidad por minutos) y `meta.progression_method`; la curva se calcula en el cliente
     desde la edad y es una proyección transparente basada en supuestos, no una serie observada.
-  - **Valor de mercado opcional**: 1.001 referencias recientes de Transfermarkt con fecha y
-    fuente; marcadas con `used_in_models: false`.
+  - **Valor de mercado opcional**: 1.053 referencias recientes de Transfermarkt con fecha y
+    fuente (última valoración ≥ 2025-07-01, emparejada por nombre exacto + fecha de nacimiento);
+    marcadas con `used_in_models: false`.
   - **Context Adjusted Index (CAI)**: índice 0–100 que multiplica el rendimiento normalizado
     del macro-rol por factores de edad (fecha de nacimiento), valor de mercado (logarítmico,
     neutro si falta), nivel de liga (`elo_weight`) y fuerza del equipo (TSI). Los componentes
@@ -116,6 +128,10 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 6. **Fase 6**: contexto competitivo relativo (Context Adjusted Index), Clutch Factor y Big
    Stage Index ponderados por importancia del partido y fuerza del rival, integrados de forma
    explícita y trazable en recomendaciones, comparador, tabla y proyección.
+7. **Fase 7**: sección desplegable de **AYUDA** que explica Clutch Factor y Big Stage Index
+   (fórmulas, ponderación de partidos, uso y límites), tests automáticos del constructor de
+   arquetipo personalizado (`npm test`) y reprocesamiento del dataset que integra las edades y
+   los valores de mercado recuperados de Wikidata y Transfermarkt.
 
 ## Modelos y métricas
 
@@ -150,7 +166,17 @@ ni las 10 métricas de entrada de los cuatro modelos.
 
 - **Arquetipos**: cada macro-rol se modela con su propio GMM de 3 componentes sobre sus 6
   métricas normalizadas (55 %) y 24 zonas espaciales (45 %). Las etiquetas son descriptivas y
-  los componentes no cruzan macro-roles; `archetype_mix` muestra la mezcla posterior.
+  los componentes no cruzan macro-roles; `archetype_mix` guarda como máximo los 2 componentes
+  con probabilidad ≥ 0,10 y `archetype_confidence` es la probabilidad del componente dominante.
+- **Constructor de arquetipo personalizado**: para un macro-rol se fijan sus 6 ejes con valores
+  0–100 (50 por defecto). Cada jugador del rol se normaliza con los bounds reales de la
+  temporada y se calcula `afinidad = max(0, min(1, 1 − RMSE))` frente al vector objetivo; se
+  muestran los 5 jugadores con mayor afinidad. Es una herramienta de consulta aditiva: no
+  reentrena ni altera `links`, `positions` ni las métricas de los modelos base.
+- **Ayuda en la interfaz**: las páginas principal, `/fase4/` y `/scouting/` incluyen un
+  desplegable **AYUDA** con la explicación del Clutch Factor y del Big Stage Index, la fórmula
+  de importancia de partido, dónde se utilizan y sus limitaciones, además de la cobertura actual
+  de edad, valor de mercado y CAI.
 - **Estilos de equipo**: percentiles 0–1 entre los 86 equipos de la muestra a partir de
   posesión, progresión, verticalidad, presión alta, amplitud y ritmo.
 - **Curva de progresión**: índice 0–100 que combina rendimiento normalizado del rol,
@@ -173,6 +199,14 @@ ni las 10 métricas de entrada de los cuatro modelos.
   (0–100). `clutch_factor = 1 + 0,20 × clip(z, −1,5, 1,5) × minutos_grandes/(minutos_grandes +
   300)`, donde `z` es la desviación intra-rol del cociente entre rendimiento en partidos de
   importancia ≥ 0,70 y rendimiento base; sin muestra suficiente queda en 1,00.
+- **Reprocesamiento de edad y valor de mercado**: las búsquedas en Wikidata y en el snapshot de
+  Transfermarkt se cruzan por nombre normalizado + club, y se recuperan casos de nombres con
+  tokens reordenados cuando coinciden club fuerte o una única fila reciente de Transfermarkt.
+  El valor de mercado se resuelve para cualquier fila con el mismo nombre normalizado y la
+  misma fecha de nacimiento, priorizando coincidencia de club y la valoración más reciente
+  (≥ 2025-07-01, para no mostrar valores obsoletos). Resultado: 1.572/1.752 edades y
+  1.053/1.752 valores de mercado; los nodos restantes mantienen factores neutros y la ausencia
+  no penaliza. Estos datos solo alimentan el CAI, la proyección y la UI, nunca los modelos base.
 - **Límite de datos**: el eventing local 2025/26 cubre `ENG-PL`, `ENG-C`, `SPA-PD` y `SPA-SD`;
   no incluye Champions League, Europa League ni eliminatorias continentales. El Big Stage
   Index y el Clutch Factor aproximan la importancia con liga, jornada, clasificación y TSI del
@@ -192,6 +226,7 @@ ni las 10 métricas de entrada de los cuatro modelos.
 | `npm run build` | Compila a `dist/` |
 | `npm run preview` | Previsualiza el build |
 | `npm run check` | `astro check` (TypeScript) |
+| `npm test` | `vitest run`: tests del constructor de arquetipo y de integridad de datos (11 tests) |
 
 Regeneración del dataset histórico:
 
@@ -206,9 +241,12 @@ python src/data/enrich_gmm_archetypes.py
 
 ## Páginas
 
-- `/`: aplicación principal (Fase 4), HUD de modelos, mapa Canvas 2D e inspector táctico.
-- `/fase4/`: acceso alternativo a la misma aplicación.
-- `/scouting/`: explorador clásico con Cytoscape.js, tabla paginada, comparador y plantilla.
+- `/`: aplicación principal (Fase 4), HUD de modelos, mapa Canvas 2D, inspector táctico,
+  constructor de arquetipo personalizado y sección desplegable **AYUDA** (Clutch Factor y Big
+  Stage Index).
+- `/fase4/`: acceso alternativo a la misma aplicación, con la misma sección de ayuda.
+- `/scouting/`: explorador clásico con Cytoscape.js, tabla paginada (incluye columnas CAI,
+  Clutch y BSI), comparador con brecha de contexto, plantilla y sección de ayuda.
 
 ## Estructura
 
@@ -216,8 +254,9 @@ python src/data/enrich_gmm_archetypes.py
 pipeline/            ingesta, features, GNN y exportación
 src/data/            JSON generado, glosario TS y scripts de enriquecimiento
 src/types/           contrato tipado del dataset
-src/lib/             store EventTarget, helpers y renderer Canvas
-src/components/      vistas Astro
+src/lib/             store EventTarget, helpers, constructor de arquetipo y renderer Canvas
+src/components/      vistas Astro (incluye HelpSection y ArchetypeBuilder)
 src/pages/           páginas estáticas
+tests/               tests Vitest del constructor de arquetipo y del dataset
 .github/workflows/   despliegue a GitHub Pages
 ```

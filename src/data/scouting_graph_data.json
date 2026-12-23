@@ -405,7 +405,7 @@
         "tactical_context": "Refleja posicionamiento preventivo y lectura de líneas de pase."
       }
     },
-    "generated_at": "2026-12-23T10:55:58+00:00",
+    "generated_at": "2026-12-23T12:11:20+00:00",
     "leagues": {
       "ENG-PL": {
         "name": "Premier League",
@@ -4198,18 +4198,18 @@
       "ages": {
         "sources": [
           "Wikidata (etiquetas exactas + club)",
-          "Transfermarkt: dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026"
+          "Transfermarkt: dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026 (incluye coincidencia por nombre y fecha de nacimiento y por orden de tokens)"
         ],
-        "coverage": 1565,
+        "coverage": 1572,
         "total": 1752,
         "by_source": {
           "wikidata+transfermarkt": 614,
-          "unavailable": 187,
-          "transfermarkt": 680,
+          "unavailable": 180,
+          "transfermarkt": 687,
           "wikidata": 271,
-          "missing": 187
+          "missing": 180
         },
-        "note": "La edad se calcula en el cliente a partir de date_of_birth (AAAA-MM-DD) para que sea dinámica."
+        "note": "La edad se calcula en el cliente a partir de date_of_birth (AAAA-MM-DD) para que sea dinámica. Se combinan búsquedas en Wikidata y Transfermarkt; se aceptan nombres con los mismos tokens en otro orden cuando el club o la temporada reciente lo confirman."
       },
       "display_stats": {
         "source": "Eventing Stats Perform 2025/26 (ENG-PL, ENG-C, SPA-PD, SPA-SD)",
@@ -4249,10 +4249,10 @@
       },
       "market_values": {
         "source": "Transfermarkt: dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
-        "coverage": 1001,
+        "coverage": 1053,
         "total": 1752,
         "used_in_models": false,
-        "note": "Referencia externa opcional; se usa solo en el Context Adjusted Index y la proyección, nunca en los 4 modelos base."
+        "note": "Referencia externa opcional (última valoración reciente, >= 2025-07-01); se empareja por nombre exacto + fecha de nacimiento (aunque el club haya cambiado) y se usa solo en el Context Adjusted Index y la proyección, nunca en los 4 modelos base."
       },
       "context_adjusted": {
         "source": "Cálculo propio a partir de edad, valor de mercado, liga y TSI del equipo",
@@ -4319,7 +4319,7 @@
       "team_factor_formula": "1 + 0.06 * (0.50 - team_strength_index).",
       "interpretation": "Un mismo rendimiento en métricas rinde menos en una liga inferior, en un equipo más fuerte o con una edad de declive; el valor de mercado y la edad joven aportan prima de nivel y potencial. La comparación directa entre dos jugadores muestra la brecha y qué factor la explica.",
       "caveats": [
-        "El valor de mercado tiene cobertura parcial (Transfermarkt, 1.001/1.752 nodos) y no entra en los 4 modelos base.",
+        "El valor de mercado tiene cobertura parcial (Transfermarkt, 1053/1752 nodos) y no entra en los 4 modelos base.",
         "La edad se fija en la fecha de referencia del snapshot para que el índice sea reproducible; la app muestra la edad dinámica.",
         "Es un índice compuesto transparente, no una probabilidad de éxito ni una valoración de mercado."
       ]
@@ -7395,7 +7395,7 @@
       "id": 17,
       "cluster_id": 11,
       "cluster_label": "Full Back · Perfil 12",
-      "context_adjusted_score": 0.321,
+      "context_adjusted_score": 0.316,
       "gmm_cluster_id": 4,
       "archetype_mix": [
         {
@@ -7408,7 +7408,12 @@
       "date_of_birth": "1997-04-07",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 2500000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 45.0,
         "starts": 42.0,
@@ -7471,13 +7476,13 @@
         "shrink": 0.329,
         "available": true
       },
-      "context_adjusted_index": 32.1,
+      "context_adjusted_index": 31.6,
       "context_adjusted_components": {
         "metric_fit": 0.367,
         "age": 29,
         "age_factor": 0.96,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.985,
         "league_factor": 0.912,
         "team_factor": 1.0,
         "league_id": "ENG-C",
@@ -16003,7 +16008,7 @@
       "id": 74,
       "cluster_id": 6,
       "cluster_label": "Center Back · Perfil 7",
-      "context_adjusted_score": 0.346,
+      "context_adjusted_score": 0.349,
       "gmm_cluster_id": 2,
       "archetype_mix": [
         {
@@ -16016,7 +16021,12 @@
       "date_of_birth": "2005-06-26",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 7000000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 40.0,
         "starts": 36.0,
@@ -16079,13 +16089,13 @@
         "shrink": 0.561,
         "available": true
       },
-      "context_adjusted_index": 34.6,
+      "context_adjusted_index": 34.9,
       "context_adjusted_components": {
         "metric_fit": 0.36,
         "age": 21,
         "age_factor": 1.05,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.007,
         "league_factor": 0.912,
         "team_factor": 1.004,
         "league_id": "ENG-C",
@@ -16152,7 +16162,7 @@
       "id": 75,
       "cluster_id": 8,
       "cluster_label": "Defensive/Central Midfielder · Perfil 9",
-      "context_adjusted_score": 0.378,
+      "context_adjusted_score": 0.356,
       "gmm_cluster_id": 6,
       "archetype_mix": [
         {
@@ -16162,10 +16172,15 @@
         }
       ],
       "is_hybrid_profile": false,
-      "date_of_birth": null,
-      "age_source": "unavailable",
-      "age_confidence": "no disponible",
-      "market_value": null,
+      "date_of_birth": "1997-03-17",
+      "age_source": "transfermarkt",
+      "age_confidence": "media",
+      "market_value": {
+        "value_eur": 2000000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 42.0,
         "starts": 38.0,
@@ -16228,13 +16243,13 @@
         "shrink": 0.137,
         "available": false
       },
-      "context_adjusted_index": 37.8,
+      "context_adjusted_index": 35.6,
       "context_adjusted_components": {
         "metric_fit": 0.415,
-        "age": null,
-        "age_factor": 1.0,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "age": 29,
+        "age_factor": 0.96,
+        "market_value_available": true,
+        "market_value_factor": 0.98,
         "league_factor": 0.912,
         "team_factor": 1.0,
         "league_id": "ENG-C",
@@ -18273,7 +18288,7 @@
       "id": 89,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.358,
+      "context_adjusted_score": 0.35,
       "gmm_cluster_id": 12,
       "archetype_mix": [
         {
@@ -18286,7 +18301,12 @@
       "date_of_birth": "1996-07-27",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 1700000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 46.0,
         "starts": 38.0,
@@ -18349,13 +18369,13 @@
         "shrink": 0.523,
         "available": true
       },
-      "context_adjusted_index": 35.8,
+      "context_adjusted_index": 35.0,
       "context_adjusted_components": {
         "metric_fit": 0.407,
         "age": 29,
         "age_factor": 0.96,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.977,
         "league_factor": 0.912,
         "team_factor": 1.005,
         "league_id": "ENG-C",
@@ -40611,7 +40631,7 @@
       "id": 236,
       "cluster_id": 13,
       "cluster_label": "Forward · Perfil 14",
-      "context_adjusted_score": 0.4,
+      "context_adjusted_score": 0.389,
       "gmm_cluster_id": 13,
       "archetype_mix": [
         {
@@ -40624,7 +40644,12 @@
       "date_of_birth": "2003-09-14",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 1500000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 45.0,
         "starts": 31.0,
@@ -40687,13 +40712,13 @@
         "shrink": 0.204,
         "available": false
       },
-      "context_adjusted_index": 40.0,
+      "context_adjusted_index": 38.9,
       "context_adjusted_components": {
         "metric_fit": 0.419,
         "age": 22,
         "age_factor": 1.042,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.974,
         "league_factor": 0.912,
         "team_factor": 1.005,
         "league_id": "ENG-C",
@@ -40919,7 +40944,7 @@
       "id": 238,
       "cluster_id": 13,
       "cluster_label": "Forward · Perfil 14",
-      "context_adjusted_score": 0.309,
+      "context_adjusted_score": 0.32,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -40929,10 +40954,15 @@
         }
       ],
       "is_hybrid_profile": false,
-      "date_of_birth": null,
-      "age_source": "unavailable",
-      "age_confidence": "no disponible",
-      "market_value": null,
+      "date_of_birth": "2003-08-21",
+      "age_source": "transfermarkt",
+      "age_confidence": "alta",
+      "market_value": {
+        "value_eur": 4000000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 42.0,
         "starts": 32.0,
@@ -40995,13 +41025,13 @@
         "shrink": 0.421,
         "available": true
       },
-      "context_adjusted_index": 30.9,
+      "context_adjusted_index": 32.0,
       "context_adjusted_components": {
         "metric_fit": 0.337,
-        "age": null,
-        "age_factor": 1.0,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "age": 22,
+        "age_factor": 1.042,
+        "market_value_available": true,
+        "market_value_factor": 0.995,
         "league_factor": 0.912,
         "team_factor": 1.004,
         "league_id": "ENG-C",
@@ -53829,7 +53859,7 @@
       "id": 323,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.282,
+      "context_adjusted_score": 0.274,
       "gmm_cluster_id": 14,
       "archetype_mix": [
         {
@@ -53842,7 +53872,12 @@
       "date_of_birth": "1992-08-08",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 1300000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 39.0,
         "starts": 30.0,
@@ -53905,13 +53940,13 @@
         "shrink": 0.503,
         "available": true
       },
-      "context_adjusted_index": 28.2,
+      "context_adjusted_index": 27.4,
       "context_adjusted_components": {
         "metric_fit": 0.353,
         "age": 33,
         "age_factor": 0.88,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.971,
         "league_factor": 0.912,
         "team_factor": 0.997,
         "league_id": "ENG-C",
@@ -60217,7 +60252,7 @@
       "id": 365,
       "cluster_id": 13,
       "cluster_label": "Forward · Perfil 14",
-      "context_adjusted_score": 0.426,
+      "context_adjusted_score": 0.433,
       "gmm_cluster_id": 13,
       "archetype_mix": [
         {
@@ -60230,7 +60265,12 @@
       "date_of_birth": "2000-11-07",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 10000000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 37.0,
         "starts": 33.0,
@@ -60293,13 +60333,13 @@
         "shrink": 0.515,
         "available": true
       },
-      "context_adjusted_index": 42.6,
+      "context_adjusted_index": 43.3,
       "context_adjusted_components": {
         "metric_fit": 0.461,
         "age": 25,
         "age_factor": 1.017,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.015,
         "league_factor": 0.912,
         "team_factor": 0.998,
         "league_id": "ENG-C",
@@ -62512,7 +62552,7 @@
       "id": 380,
       "cluster_id": 4,
       "cluster_label": "Center Back · Perfil 5",
-      "context_adjusted_score": 0.295,
+      "context_adjusted_score": 0.248,
       "gmm_cluster_id": 1,
       "archetype_mix": [
         {
@@ -62522,10 +62562,15 @@
         }
       ],
       "is_hybrid_profile": false,
-      "date_of_birth": null,
-      "age_source": "unavailable",
-      "age_confidence": "no disponible",
-      "market_value": null,
+      "date_of_birth": "1991-12-31",
+      "age_source": "transfermarkt",
+      "age_confidence": "alta",
+      "market_value": {
+        "value_eur": 1400000,
+        "as_of": "2026-06-05",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 34.0,
         "starts": 32.0,
@@ -62588,13 +62633,13 @@
         "shrink": 0.834,
         "available": true
       },
-      "context_adjusted_index": 29.5,
+      "context_adjusted_index": 24.8,
       "context_adjusted_components": {
         "metric_fit": 0.295,
-        "age": null,
-        "age_factor": 1.0,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "age": 34,
+        "age_factor": 0.867,
+        "market_value_available": true,
+        "market_value_factor": 0.972,
         "league_factor": 1.0,
         "team_factor": 0.998,
         "league_id": "SPA-PD",
@@ -62969,7 +63014,7 @@
       "id": 383,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.421,
+      "context_adjusted_score": 0.412,
       "gmm_cluster_id": 10,
       "archetype_mix": [
         {
@@ -62982,7 +63027,12 @@
       "date_of_birth": "1999-06-09",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 2000000,
+        "as_of": "2025-12-30",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 36.0,
         "starts": 29.0,
@@ -63045,13 +63095,13 @@
         "shrink": 0.102,
         "available": false
       },
-      "context_adjusted_index": 42.1,
+      "context_adjusted_index": 41.2,
       "context_adjusted_components": {
         "metric_fit": 0.46,
         "age": 27,
         "age_factor": 1.0,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.98,
         "league_factor": 0.904,
         "team_factor": 1.013,
         "league_id": "SPA-SD",
@@ -64951,7 +65001,7 @@
       "id": 396,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.411,
+      "context_adjusted_score": 0.403,
       "gmm_cluster_id": 10,
       "archetype_mix": [
         {
@@ -64964,7 +65014,12 @@
       "date_of_birth": "1997-04-11",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 2000000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 37.0,
         "starts": 33.0,
@@ -65027,13 +65082,13 @@
         "shrink": 0.509,
         "available": true
       },
-      "context_adjusted_index": 41.1,
+      "context_adjusted_index": 40.3,
       "context_adjusted_components": {
         "metric_fit": 0.467,
         "age": 29,
         "age_factor": 0.96,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.98,
         "league_factor": 0.912,
         "team_factor": 1.005,
         "league_id": "ENG-C",
@@ -71314,7 +71369,7 @@
       "id": 438,
       "cluster_id": 13,
       "cluster_label": "Forward · Perfil 14",
-      "context_adjusted_score": 0.394,
+      "context_adjusted_score": 0.404,
       "gmm_cluster_id": 12,
       "archetype_mix": [
         {
@@ -71327,7 +71382,12 @@
       "date_of_birth": "1998-03-27",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 16000000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 40.0,
         "starts": 31.0,
@@ -71390,13 +71450,13 @@
         "shrink": 0.41,
         "available": true
       },
-      "context_adjusted_index": 39.4,
+      "context_adjusted_index": 40.4,
       "context_adjusted_components": {
         "metric_fit": 0.447,
         "age": 28,
         "age_factor": 0.98,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.025,
         "league_factor": 0.912,
         "team_factor": 0.987,
         "league_id": "ENG-C",
@@ -76634,7 +76694,7 @@
       "id": 473,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.369,
+      "context_adjusted_score": 0.38,
       "gmm_cluster_id": 10,
       "archetype_mix": [
         {
@@ -76644,10 +76704,15 @@
         }
       ],
       "is_hybrid_profile": false,
-      "date_of_birth": null,
-      "age_source": "unavailable",
-      "age_confidence": "no disponible",
-      "market_value": null,
+      "date_of_birth": "2006-01-19",
+      "age_source": "transfermarkt",
+      "age_confidence": "media",
+      "market_value": {
+        "value_eur": 2000000,
+        "as_of": "2025-12-30",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 40.0,
         "starts": 27.0,
@@ -76710,13 +76775,13 @@
         "shrink": 0.265,
         "available": true
       },
-      "context_adjusted_index": 36.9,
+      "context_adjusted_index": 38.0,
       "context_adjusted_components": {
         "metric_fit": 0.407,
-        "age": null,
-        "age_factor": 1.0,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "age": 20,
+        "age_factor": 1.05,
+        "market_value_available": true,
+        "market_value_factor": 0.98,
         "league_factor": 0.904,
         "team_factor": 1.003,
         "league_id": "SPA-SD",
@@ -77548,7 +77613,7 @@
       "id": 479,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.419,
+      "context_adjusted_score": 0.42,
       "gmm_cluster_id": 10,
       "archetype_mix": [
         {
@@ -77558,10 +77623,15 @@
         }
       ],
       "is_hybrid_profile": false,
-      "date_of_birth": null,
-      "age_source": "unavailable",
-      "age_confidence": "no disponible",
-      "market_value": null,
+      "date_of_birth": "2002-05-09",
+      "age_source": "transfermarkt",
+      "age_confidence": "alta",
+      "market_value": {
+        "value_eur": 1800000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 44.0,
         "starts": 31.0,
@@ -77624,13 +77694,13 @@
         "shrink": 0.321,
         "available": true
       },
-      "context_adjusted_index": 41.9,
+      "context_adjusted_index": 42.0,
       "context_adjusted_components": {
         "metric_fit": 0.459,
-        "age": null,
-        "age_factor": 1.0,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "age": 24,
+        "age_factor": 1.025,
+        "market_value_available": true,
+        "market_value_factor": 0.978,
         "league_factor": 0.912,
         "team_factor": 1.0,
         "league_id": "ENG-C",
@@ -78462,7 +78532,7 @@
       "id": 485,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.385,
+      "context_adjusted_score": 0.384,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -78475,7 +78545,12 @@
       "date_of_birth": "1997-02-16",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 4000000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 40.0,
         "starts": 27.0,
@@ -78538,13 +78613,13 @@
         "shrink": 0.449,
         "available": true
       },
-      "context_adjusted_index": 38.5,
+      "context_adjusted_index": 38.4,
       "context_adjusted_components": {
         "metric_fit": 0.438,
         "age": 29,
         "age_factor": 0.96,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.995,
         "league_factor": 0.912,
         "team_factor": 1.006,
         "league_id": "ENG-C",
@@ -84547,7 +84622,7 @@
       "id": 525,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.328,
+      "context_adjusted_score": 0.325,
       "gmm_cluster_id": 10,
       "archetype_mix": [
         {
@@ -84560,7 +84635,12 @@
       "date_of_birth": "1996-06-28",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 3500000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 37.0,
         "starts": 27.0,
@@ -84623,13 +84703,13 @@
         "shrink": 0.231,
         "available": false
       },
-      "context_adjusted_index": 32.8,
+      "context_adjusted_index": 32.5,
       "context_adjusted_components": {
         "metric_fit": 0.382,
         "age": 30,
         "age_factor": 0.94,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.992,
         "league_factor": 0.912,
         "team_factor": 1.0,
         "league_id": "ENG-C",
@@ -104849,7 +104929,7 @@
       "id": 658,
       "cluster_id": 2,
       "cluster_label": "Defensive/Central Midfielder · Perfil 3",
-      "context_adjusted_score": 0.363,
+      "context_adjusted_score": 0.348,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -104862,7 +104942,12 @@
       "date_of_birth": "2000-06-21",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 800000,
+        "as_of": "2026-06-04",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 23.0,
         "starts": 23.0,
@@ -104925,13 +105010,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 36.3,
+      "context_adjusted_index": 34.8,
       "context_adjusted_components": {
         "metric_fit": 0.39,
         "age": 26,
         "age_factor": 1.008,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.96,
         "league_factor": 0.904,
         "team_factor": 1.02,
         "league_id": "SPA-SD",
@@ -105147,7 +105232,7 @@
       "id": 660,
       "cluster_id": 7,
       "cluster_label": "Full Back · Perfil 8",
-      "context_adjusted_score": 0.329,
+      "context_adjusted_score": 0.312,
       "gmm_cluster_id": 5,
       "archetype_mix": [
         {
@@ -105160,7 +105245,12 @@
       "date_of_birth": "1989-12-15",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 450000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 25.0,
         "starts": 22.0,
@@ -105223,13 +105313,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 32.9,
+      "context_adjusted_index": 31.2,
       "context_adjusted_components": {
         "metric_fit": 0.428,
         "age": 36,
         "age_factor": 0.84,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.948,
         "league_factor": 0.912,
         "team_factor": 1.004,
         "league_id": "ENG-C",
@@ -111714,7 +111804,7 @@
       "id": 703,
       "cluster_id": 9,
       "cluster_label": "Center Back · Perfil 10",
-      "context_adjusted_score": 0.417,
+      "context_adjusted_score": 0.409,
       "gmm_cluster_id": 2,
       "archetype_mix": [
         {
@@ -111727,7 +111817,12 @@
       "date_of_birth": "1998-11-19",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 2000000,
+        "as_of": "2025-12-30",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 24.0,
         "starts": 22.0,
@@ -111790,13 +111885,13 @@
         "shrink": 0.394,
         "available": true
       },
-      "context_adjusted_index": 41.7,
+      "context_adjusted_index": 40.9,
       "context_adjusted_components": {
         "metric_fit": 0.46,
         "age": 27,
         "age_factor": 1.0,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.98,
         "league_factor": 0.904,
         "team_factor": 1.003,
         "league_id": "SPA-SD",
@@ -119334,7 +119429,7 @@
       "id": 753,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.45,
+      "context_adjusted_score": 0.461,
       "gmm_cluster_id": 14,
       "archetype_mix": [
         {
@@ -119347,7 +119442,12 @@
       "date_of_birth": "2000-02-20",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 16000000,
+        "as_of": "2026-06-02",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 23.0,
         "starts": 23.0,
@@ -119410,13 +119510,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 45.0,
+      "context_adjusted_index": 46.1,
       "context_adjusted_components": {
         "metric_fit": 0.489,
         "age": 26,
         "age_factor": 1.008,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.025,
         "league_factor": 0.912,
         "team_factor": 1.0,
         "league_id": "ENG-C",
@@ -120248,7 +120348,7 @@
       "id": 759,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.379,
+      "context_adjusted_score": 0.372,
       "gmm_cluster_id": 12,
       "archetype_mix": [
         {
@@ -120261,7 +120361,12 @@
       "date_of_birth": "1994-03-07",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 2000000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 33.0,
         "starts": 25.0,
@@ -120324,13 +120429,13 @@
         "shrink": 0.082,
         "available": false
       },
-      "context_adjusted_index": 37.9,
+      "context_adjusted_index": 37.2,
       "context_adjusted_components": {
         "metric_fit": 0.462,
         "age": 32,
         "age_factor": 0.9,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.98,
         "league_factor": 0.912,
         "team_factor": 1.0,
         "league_id": "ENG-C",
@@ -129249,7 +129354,7 @@
       "id": 818,
       "cluster_id": 13,
       "cluster_label": "Forward · Perfil 14",
-      "context_adjusted_score": 0.602,
+      "context_adjusted_score": 0.629,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -129262,7 +129367,12 @@
       "date_of_birth": "2003-04-21",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 40000000,
+        "as_of": "2026-06-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 28.0,
         "starts": 19.0,
@@ -129325,13 +129435,13 @@
         "shrink": 0.814,
         "available": true
       },
-      "context_adjusted_index": 60.2,
+      "context_adjusted_index": 62.9,
       "context_adjusted_components": {
         "metric_fit": 0.584,
         "age": 23,
         "age_factor": 1.033,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.045,
         "league_factor": 1.0,
         "team_factor": 0.998,
         "league_id": "ENG-PL",
@@ -136129,7 +136239,7 @@
       "id": 863,
       "cluster_id": 2,
       "cluster_label": "Defensive/Central Midfielder · Perfil 3",
-      "context_adjusted_score": 0.531,
+      "context_adjusted_score": 0.523,
       "gmm_cluster_id": 6,
       "archetype_mix": [
         {
@@ -136142,7 +136252,12 @@
       "date_of_birth": "1991-06-15",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 2500000,
+        "as_of": "2026-06-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 19.0,
         "starts": 18.0,
@@ -136205,13 +136320,13 @@
         "shrink": 0.851,
         "available": true
       },
-      "context_adjusted_index": 53.1,
+      "context_adjusted_index": 52.3,
       "context_adjusted_components": {
         "metric_fit": 0.627,
         "age": 35,
         "age_factor": 0.853,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.985,
         "league_factor": 1.0,
         "team_factor": 0.992,
         "league_id": "ENG-PL",
@@ -138881,7 +138996,7 @@
       "id": 881,
       "cluster_id": 12,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 13",
-      "context_adjusted_score": 0.223,
+      "context_adjusted_score": 0.232,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -138894,7 +139009,12 @@
       "date_of_birth": "2001-05-23",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 30000000,
+        "as_of": "2026-06-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 34.0,
         "starts": 19.0,
@@ -138957,13 +139077,13 @@
         "shrink": 0.804,
         "available": true
       },
-      "context_adjusted_index": 22.3,
+      "context_adjusted_index": 23.2,
       "context_adjusted_components": {
         "metric_fit": 0.22,
         "age": 25,
         "age_factor": 1.017,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.039,
         "league_factor": 1.0,
         "team_factor": 0.997,
         "league_id": "ENG-PL",
@@ -139795,7 +139915,7 @@
       "id": 887,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.318,
+      "context_adjusted_score": 0.302,
       "gmm_cluster_id": 14,
       "archetype_mix": [
         {
@@ -139808,7 +139928,12 @@
       "date_of_birth": "1993-08-19",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 500000,
+        "as_of": "2025-12-30",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 32.0,
         "starts": 20.0,
@@ -139871,13 +139996,13 @@
         "shrink": 0.432,
         "available": true
       },
-      "context_adjusted_index": 31.8,
+      "context_adjusted_index": 30.2,
       "context_adjusted_components": {
         "metric_fit": 0.383,
         "age": 32,
         "age_factor": 0.9,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.95,
         "league_factor": 0.904,
         "team_factor": 1.02,
         "league_id": "SPA-SD",
@@ -140262,7 +140387,7 @@
       "id": 890,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.302,
+      "context_adjusted_score": 0.284,
       "gmm_cluster_id": 14,
       "archetype_mix": [
         {
@@ -140275,7 +140400,12 @@
       "date_of_birth": "2006-10-17",
       "age_source": "wikidata",
       "age_confidence": "media",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 75000,
+        "as_of": "2026-06-02",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 38.0,
         "starts": 22.0,
@@ -140338,13 +140468,13 @@
         "shrink": 0.32,
         "available": true
       },
-      "context_adjusted_index": 30.2,
+      "context_adjusted_index": 28.4,
       "context_adjusted_components": {
         "metric_fit": 0.314,
         "age": 19,
         "age_factor": 1.05,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.94,
         "league_factor": 0.904,
         "team_factor": 1.013,
         "league_id": "SPA-SD",
@@ -165377,7 +165507,7 @@
       "id": 1055,
       "cluster_id": 13,
       "cluster_label": "Forward · Perfil 14",
-      "context_adjusted_score": 0.308,
+      "context_adjusted_score": 0.291,
       "gmm_cluster_id": 13,
       "archetype_mix": [
         {
@@ -165387,10 +165517,15 @@
         }
       ],
       "is_hybrid_profile": false,
-      "date_of_birth": null,
-      "age_source": "unavailable",
-      "age_confidence": "no disponible",
-      "market_value": null,
+      "date_of_birth": "1996-01-26",
+      "age_source": "transfermarkt",
+      "age_confidence": "alta",
+      "market_value": {
+        "value_eur": 6000000,
+        "as_of": "2026-06-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 26.0,
         "starts": 18.0,
@@ -165453,13 +165588,13 @@
         "shrink": 0.778,
         "available": true
       },
-      "context_adjusted_index": 30.8,
+      "context_adjusted_index": 29.1,
       "context_adjusted_components": {
         "metric_fit": 0.306,
-        "age": null,
-        "age_factor": 1.0,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "age": 30,
+        "age_factor": 0.94,
+        "market_value_available": true,
+        "market_value_factor": 1.004,
         "league_factor": 1.0,
         "team_factor": 1.009,
         "league_id": "ENG-PL",
@@ -174209,7 +174344,7 @@
       "id": 1113,
       "cluster_id": 4,
       "cluster_label": "Center Back · Perfil 5",
-      "context_adjusted_score": 0.314,
+      "context_adjusted_score": 0.311,
       "gmm_cluster_id": 1,
       "archetype_mix": [
         {
@@ -174222,7 +174357,12 @@
       "date_of_birth": "2000-01-06",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 3000000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 15.0,
         "starts": 15.0,
@@ -174285,13 +174425,13 @@
         "shrink": 0.373,
         "available": true
       },
-      "context_adjusted_index": 31.4,
+      "context_adjusted_index": 31.1,
       "context_adjusted_components": {
         "metric_fit": 0.346,
         "age": 26,
         "age_factor": 1.008,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.989,
         "league_factor": 0.912,
         "team_factor": 0.987,
         "league_id": "ENG-C",
@@ -177696,7 +177836,7 @@
       "id": 1136,
       "cluster_id": 4,
       "cluster_label": "Center Back · Perfil 5",
-      "context_adjusted_score": 0.252,
+      "context_adjusted_score": 0.245,
       "gmm_cluster_id": 1,
       "archetype_mix": [
         {
@@ -177709,7 +177849,12 @@
       "date_of_birth": "1993-02-25",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 1500000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 17.0,
         "starts": 16.0,
@@ -177772,13 +177917,13 @@
         "shrink": 0.318,
         "available": true
       },
-      "context_adjusted_index": 25.2,
+      "context_adjusted_index": 24.5,
       "context_adjusted_components": {
         "metric_fit": 0.312,
         "age": 33,
         "age_factor": 0.88,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.974,
         "league_factor": 0.912,
         "team_factor": 1.005,
         "league_id": "ENG-C",
@@ -184983,7 +185128,7 @@
       "id": 1184,
       "cluster_id": 2,
       "cluster_label": "Defensive/Central Midfielder · Perfil 3",
-      "context_adjusted_score": 0.338,
+      "context_adjusted_score": 0.326,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -184996,7 +185141,12 @@
       "date_of_birth": "2001-07-13",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 900000,
+        "as_of": "2025-12-30",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 34.0,
         "starts": 13.0,
@@ -185059,13 +185209,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 33.8,
+      "context_adjusted_index": 32.6,
       "context_adjusted_components": {
         "metric_fit": 0.366,
         "age": 24,
         "age_factor": 1.025,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.963,
         "league_factor": 0.904,
         "team_factor": 0.998,
         "league_id": "SPA-SD",
@@ -192424,7 +192574,7 @@
       "id": 1233,
       "cluster_id": 12,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 13",
-      "context_adjusted_score": 0.354,
+      "context_adjusted_score": 0.362,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -192437,7 +192587,12 @@
       "date_of_birth": "1997-09-21",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 15000000,
+        "as_of": "2026-05-26",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 23.0,
         "starts": 14.0,
@@ -192500,13 +192655,13 @@
         "shrink": 0.655,
         "available": true
       },
-      "context_adjusted_index": 35.4,
+      "context_adjusted_index": 36.2,
       "context_adjusted_components": {
         "metric_fit": 0.358,
         "age": 28,
         "age_factor": 0.98,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.024,
         "league_factor": 1.0,
         "team_factor": 1.009,
         "league_id": "ENG-PL",
@@ -196676,7 +196831,7 @@
       "id": 1261,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.353,
+      "context_adjusted_score": 0.347,
       "gmm_cluster_id": 10,
       "archetype_mix": [
         {
@@ -196689,7 +196844,12 @@
       "date_of_birth": "2003-04-30",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 2400000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 22.0,
         "starts": 12.0,
@@ -196752,13 +196912,13 @@
         "shrink": 0.407,
         "available": true
       },
-      "context_adjusted_index": 35.3,
+      "context_adjusted_index": 34.7,
       "context_adjusted_components": {
         "metric_fit": 0.377,
         "age": 23,
         "age_factor": 1.033,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.984,
         "league_factor": 0.912,
         "team_factor": 0.993,
         "league_id": "ENG-C",
@@ -198509,7 +198669,7 @@
       "id": 1273,
       "cluster_id": 4,
       "cluster_label": "Center Back · Perfil 5",
-      "context_adjusted_score": 0.377,
+      "context_adjusted_score": 0.359,
       "gmm_cluster_id": 1,
       "archetype_mix": [
         {
@@ -198522,7 +198682,12 @@
       "date_of_birth": "1992-02-29",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 600000,
+        "as_of": "2026-03-18",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 12.0,
         "starts": 12.0,
@@ -198585,13 +198750,13 @@
         "shrink": 0.25,
         "available": true
       },
-      "context_adjusted_index": 37.7,
+      "context_adjusted_index": 35.9,
       "context_adjusted_components": {
         "metric_fit": 0.472,
         "age": 34,
         "age_factor": 0.867,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.954,
         "league_factor": 0.904,
         "team_factor": 1.02,
         "league_id": "SPA-SD",
@@ -213188,7 +213353,7 @@
       "id": 1369,
       "cluster_id": 12,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 13",
-      "context_adjusted_score": 0.226,
+      "context_adjusted_score": 0.234,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -213201,7 +213366,12 @@
       "date_of_birth": "2001-07-01",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 25000000,
+        "as_of": "2026-06-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 21.0,
         "starts": 9.0,
@@ -213264,13 +213434,13 @@
         "shrink": 0.659,
         "available": true
       },
-      "context_adjusted_index": 22.6,
+      "context_adjusted_index": 23.4,
       "context_adjusted_components": {
         "metric_fit": 0.225,
         "age": 25,
         "age_factor": 1.017,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.035,
         "league_factor": 1.0,
         "team_factor": 0.987,
         "league_id": "ENG-PL",
@@ -218195,7 +218365,7 @@
       "id": 1402,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.359,
+      "context_adjusted_score": 0.361,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -218208,7 +218378,12 @@
       "date_of_birth": "1995-10-09",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 6000000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 29.0,
         "starts": 7.0,
@@ -218271,13 +218446,13 @@
         "shrink": 0.099,
         "available": false
       },
-      "context_adjusted_index": 35.9,
+      "context_adjusted_index": 36.1,
       "context_adjusted_components": {
         "metric_fit": 0.423,
         "age": 30,
         "age_factor": 0.94,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.004,
         "league_factor": 0.912,
         "team_factor": 0.992,
         "league_id": "ENG-C",
@@ -218647,7 +218822,7 @@
       "id": 1405,
       "cluster_id": 6,
       "cluster_label": "Center Back · Perfil 7",
-      "context_adjusted_score": 0.501,
+      "context_adjusted_score": 0.509,
       "gmm_cluster_id": 2,
       "archetype_mix": [
         {
@@ -218660,7 +218835,12 @@
       "date_of_birth": "1998-04-03",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 10000000,
+        "as_of": "2026-06-01",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 15.0,
         "starts": 9.0,
@@ -218723,13 +218903,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 50.1,
+      "context_adjusted_index": 50.9,
       "context_adjusted_components": {
         "metric_fit": 0.558,
         "age": 28,
         "age_factor": 0.98,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.015,
         "league_factor": 0.912,
         "team_factor": 1.005,
         "league_id": "ENG-C",
@@ -219561,7 +219741,7 @@
       "id": 1411,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.341,
+      "context_adjusted_score": 0.333,
       "gmm_cluster_id": 10,
       "archetype_mix": [
         {
@@ -219574,7 +219754,12 @@
       "date_of_birth": "1994-02-24",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 1500000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 16.0,
         "starts": 9.0,
@@ -219637,13 +219822,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 34.1,
+      "context_adjusted_index": 33.3,
       "context_adjusted_components": {
         "metric_fit": 0.419,
         "age": 32,
         "age_factor": 0.9,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.974,
         "league_factor": 0.912,
         "team_factor": 0.993,
         "league_id": "ENG-C",
@@ -223058,7 +223243,7 @@
       "id": 1434,
       "cluster_id": 9,
       "cluster_label": "Center Back · Perfil 10",
-      "context_adjusted_score": 0.498,
+      "context_adjusted_score": 0.475,
       "gmm_cluster_id": 1,
       "archetype_mix": [
         {
@@ -223071,7 +223256,12 @@
       "date_of_birth": "1998-01-31",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 600000,
+        "as_of": "2025-12-30",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 18.0,
         "starts": 9.0,
@@ -223134,13 +223324,13 @@
         "shrink": 0.241,
         "available": true
       },
-      "context_adjusted_index": 49.8,
+      "context_adjusted_index": 47.5,
       "context_adjusted_components": {
         "metric_fit": 0.564,
         "age": 28,
         "age_factor": 0.98,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.954,
         "league_factor": 0.904,
         "team_factor": 0.998,
         "league_id": "SPA-SD",
@@ -226853,7 +227043,7 @@
       "id": 1459,
       "cluster_id": 2,
       "cluster_label": "Defensive/Central Midfielder · Perfil 3",
-      "context_adjusted_score": 0.486,
+      "context_adjusted_score": 0.473,
       "gmm_cluster_id": 8,
       "archetype_mix": [
         {
@@ -226866,7 +227056,12 @@
       "date_of_birth": "2002-05-23",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 1500000,
+        "as_of": "2025-12-12",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 16.0,
         "starts": 9.0,
@@ -226929,13 +227124,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 48.6,
+      "context_adjusted_index": 47.3,
       "context_adjusted_components": {
         "metric_fit": 0.524,
         "age": 24,
         "age_factor": 1.025,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.974,
         "league_factor": 0.904,
         "team_factor": 1.002,
         "league_id": "SPA-SD",
@@ -236117,7 +236312,7 @@
       "id": 1520,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.545,
+      "context_adjusted_score": 0.566,
       "gmm_cluster_id": 10,
       "archetype_mix": [
         {
@@ -236130,7 +236325,12 @@
       "date_of_birth": "2004-05-31",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 28000000,
+        "as_of": "2026-05-27",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 18.0,
         "starts": 8.0,
@@ -236193,13 +236393,13 @@
         "shrink": 0.557,
         "available": true
       },
-      "context_adjusted_index": 54.5,
+      "context_adjusted_index": 56.6,
       "context_adjusted_components": {
         "metric_fit": 0.527,
         "age": 22,
         "age_factor": 1.042,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.037,
         "league_factor": 1.0,
         "team_factor": 0.992,
         "league_id": "ENG-PL",
@@ -238561,7 +238761,7 @@
       "id": 1536,
       "cluster_id": 3,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 4",
-      "context_adjusted_score": 0.264,
+      "context_adjusted_score": 0.274,
       "gmm_cluster_id": 10,
       "archetype_mix": [
         {
@@ -238571,10 +238771,15 @@
         }
       ],
       "is_hybrid_profile": false,
-      "date_of_birth": null,
-      "age_source": "unavailable",
-      "age_confidence": "no disponible",
-      "market_value": null,
+      "date_of_birth": "2006-04-16",
+      "age_source": "transfermarkt",
+      "age_confidence": "media",
+      "market_value": {
+        "value_eur": 3000000,
+        "as_of": "2026-05-28",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 18.0,
         "starts": 9.0,
@@ -238637,13 +238842,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 26.4,
+      "context_adjusted_index": 27.4,
       "context_adjusted_components": {
         "metric_fit": 0.288,
-        "age": null,
-        "age_factor": 1.0,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "age": 20,
+        "age_factor": 1.05,
+        "market_value_available": true,
+        "market_value_factor": 0.989,
         "league_factor": 0.912,
         "team_factor": 1.006,
         "league_id": "ENG-C",
@@ -248853,7 +249058,7 @@
       "id": 1604,
       "cluster_id": 14,
       "cluster_label": "Defensive/Central Midfielder · Perfil 15",
-      "context_adjusted_score": 0.303,
+      "context_adjusted_score": 0.304,
       "gmm_cluster_id": 7,
       "archetype_mix": [
         {
@@ -248866,7 +249071,12 @@
       "date_of_birth": "1998-01-07",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 6000000,
+        "as_of": "2026-06-05",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 14.0,
         "starts": 8.0,
@@ -248929,13 +249139,13 @@
         "shrink": 0.555,
         "available": true
       },
-      "context_adjusted_index": 30.3,
+      "context_adjusted_index": 30.4,
       "context_adjusted_components": {
         "metric_fit": 0.309,
         "age": 28,
         "age_factor": 0.98,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.004,
         "league_factor": 1.0,
         "team_factor": 1.0,
         "league_id": "SPA-PD",
@@ -249901,7 +250111,7 @@
       "id": 1611,
       "cluster_id": 2,
       "cluster_label": "Defensive/Central Midfielder · Perfil 3",
-      "context_adjusted_score": 0.364,
+      "context_adjusted_score": 0.371,
       "gmm_cluster_id": 6,
       "archetype_mix": [
         {
@@ -249914,7 +250124,12 @@
       "date_of_birth": "2006-12-19",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 13000000,
+        "as_of": "2026-06-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 20.0,
         "starts": 3.0,
@@ -249977,13 +250192,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 36.4,
+      "context_adjusted_index": 37.1,
       "context_adjusted_components": {
         "metric_fit": 0.382,
         "age": 19,
         "age_factor": 1.05,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.021,
         "league_factor": 0.912,
         "team_factor": 0.995,
         "league_id": "ENG-C",
@@ -250964,7 +251179,7 @@
       "id": 1618,
       "cluster_id": 4,
       "cluster_label": "Center Back · Perfil 5",
-      "context_adjusted_score": 0.407,
+      "context_adjusted_score": 0.399,
       "gmm_cluster_id": 1,
       "archetype_mix": [
         {
@@ -250977,7 +251192,12 @@
       "date_of_birth": "1993-11-11",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 2000000,
+        "as_of": "2025-12-09",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 9.0,
         "starts": 7.0,
@@ -251040,13 +251260,13 @@
         "shrink": 0.245,
         "available": true
       },
-      "context_adjusted_index": 40.7,
+      "context_adjusted_index": 39.9,
       "context_adjusted_components": {
         "metric_fit": 0.494,
         "age": 32,
         "age_factor": 0.9,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.98,
         "league_factor": 0.912,
         "team_factor": 1.005,
         "league_id": "ENG-C",
@@ -252196,7 +252416,7 @@
       "id": 1626,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.332,
+      "context_adjusted_score": 0.329,
       "gmm_cluster_id": 14,
       "archetype_mix": [
         {
@@ -252209,7 +252429,12 @@
       "date_of_birth": "1992-07-23",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 3500000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 22.0,
         "starts": 5.0,
@@ -252272,13 +252497,13 @@
         "shrink": 0.077,
         "available": false
       },
-      "context_adjusted_index": 33.2,
+      "context_adjusted_index": 32.9,
       "context_adjusted_components": {
         "metric_fit": 0.413,
         "age": 33,
         "age_factor": 0.88,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.992,
         "league_factor": 0.912,
         "team_factor": 1.002,
         "league_id": "ENG-C",
@@ -252345,7 +252570,7 @@
       "id": 1627,
       "cluster_id": 8,
       "cluster_label": "Defensive/Central Midfielder · Perfil 9",
-      "context_adjusted_score": 0.391,
+      "context_adjusted_score": 0.369,
       "gmm_cluster_id": 6,
       "archetype_mix": [
         {
@@ -252363,7 +252588,12 @@
       "date_of_birth": "1992-09-25",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 350000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 9.0,
         "starts": 7.0,
@@ -252426,13 +252656,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 39.1,
+      "context_adjusted_index": 36.9,
       "context_adjusted_components": {
         "metric_fit": 0.491,
         "age": 33,
         "age_factor": 0.88,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.942,
         "league_factor": 0.912,
         "team_factor": 0.993,
         "league_id": "ENG-C",
@@ -254009,7 +254239,7 @@
       "id": 1638,
       "cluster_id": 13,
       "cluster_label": "Forward · Perfil 14",
-      "context_adjusted_score": 0.622,
+      "context_adjusted_score": 0.65,
       "gmm_cluster_id": 13,
       "archetype_mix": [
         {
@@ -254022,7 +254252,12 @@
       "date_of_birth": "1997-10-20",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 40000000,
+        "as_of": "2026-06-05",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 12.0,
         "starts": 9.0,
@@ -254085,13 +254320,13 @@
         "shrink": 0.647,
         "available": true
       },
-      "context_adjusted_index": 62.2,
+      "context_adjusted_index": 65.0,
       "context_adjusted_components": {
         "metric_fit": 0.642,
         "age": 28,
         "age_factor": 0.98,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.045,
         "league_factor": 1.0,
         "team_factor": 0.989,
         "league_id": "SPA-PD",
@@ -259925,7 +260160,7 @@
       "id": 1677,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.595,
+      "context_adjusted_score": 0.584,
       "gmm_cluster_id": 12,
       "archetype_mix": [
         {
@@ -259938,7 +260173,12 @@
       "date_of_birth": "2005-11-03",
       "age_source": "wikidata",
       "age_confidence": "media",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 2000000,
+        "as_of": "2026-05-20",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 11.0,
         "starts": 7.0,
@@ -260001,13 +260241,13 @@
         "shrink": 0.343,
         "available": true
       },
-      "context_adjusted_index": 59.5,
+      "context_adjusted_index": 58.4,
       "context_adjusted_components": {
         "metric_fit": 0.622,
         "age": 20,
         "age_factor": 1.05,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.98,
         "league_factor": 0.912,
         "team_factor": 1.0,
         "league_id": "ENG-C",
@@ -260377,7 +260617,7 @@
       "id": 1680,
       "cluster_id": 5,
       "cluster_label": "Forward · Perfil 6",
-      "context_adjusted_score": 0.22,
+      "context_adjusted_score": 0.214,
       "gmm_cluster_id": 14,
       "archetype_mix": [
         {
@@ -260390,7 +260630,12 @@
       "date_of_birth": "1999-11-17",
       "age_source": "wikidata",
       "age_confidence": "media",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 1500000,
+        "as_of": "2026-06-05",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 10.0,
         "starts": 6.0,
@@ -260453,13 +260698,13 @@
         "shrink": 0.638,
         "available": true
       },
-      "context_adjusted_index": 22.0,
+      "context_adjusted_index": 21.4,
       "context_adjusted_components": {
         "metric_fit": 0.218,
         "age": 26,
         "age_factor": 1.008,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.974,
         "league_factor": 1.0,
         "team_factor": 1.002,
         "league_id": "SPA-PD",
@@ -261738,7 +261983,7 @@
       "id": 1689,
       "cluster_id": 12,
       "cluster_label": "Attacking Midfielder / Winger · Perfil 13",
-      "context_adjusted_score": 0.358,
+      "context_adjusted_score": 0.344,
       "gmm_cluster_id": 9,
       "archetype_mix": [
         {
@@ -261751,7 +261996,12 @@
       "date_of_birth": "1997-06-26",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 800000,
+        "as_of": "2026-06-02",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 14.0,
         "starts": 5.0,
@@ -261814,13 +262064,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 35.8,
+      "context_adjusted_index": 34.4,
       "context_adjusted_components": {
         "metric_fit": 0.414,
         "age": 29,
         "age_factor": 0.96,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.96,
         "league_factor": 0.904,
         "team_factor": 0.998,
         "league_id": "SPA-SD",
@@ -269477,7 +269727,7 @@
       "id": 1740,
       "cluster_id": 11,
       "cluster_label": "Full Back · Perfil 12",
-      "context_adjusted_score": 0.422,
+      "context_adjusted_score": 0.399,
       "gmm_cluster_id": 5,
       "archetype_mix": [
         {
@@ -269490,7 +269740,12 @@
       "date_of_birth": "1985-07-09",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 400000,
+        "as_of": "2025-12-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 13.0,
         "starts": 3.0,
@@ -269553,13 +269808,13 @@
         "shrink": 0.0,
         "available": false
       },
-      "context_adjusted_index": 42.2,
+      "context_adjusted_index": 39.9,
       "context_adjusted_components": {
         "metric_fit": 0.583,
         "age": 40,
         "age_factor": 0.8,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 0.945,
         "league_factor": 0.912,
         "team_factor": 0.992,
         "league_id": "ENG-C",
@@ -270540,7 +270795,7 @@
       "id": 1747,
       "cluster_id": 8,
       "cluster_label": "Defensive/Central Midfielder · Perfil 9",
-      "context_adjusted_score": 0.394,
+      "context_adjusted_score": 0.4,
       "gmm_cluster_id": 6,
       "archetype_mix": [
         {
@@ -270553,7 +270808,12 @@
       "date_of_birth": "2000-08-31",
       "age_source": "wikidata",
       "age_confidence": "alta",
-      "market_value": null,
+      "market_value": {
+        "value_eur": 10000000,
+        "as_of": "2026-06-03",
+        "source": "dcaribou/transfermarkt-datasets (CC0-1.0), datos actualizados a 6 jul 2026",
+        "used_in_models": false
+      },
       "display_stats": {
         "matches": 12.0,
         "starts": 7.0,
@@ -270616,13 +270876,13 @@
         "shrink": 0.577,
         "available": true
       },
-      "context_adjusted_index": 39.4,
+      "context_adjusted_index": 40.0,
       "context_adjusted_components": {
         "metric_fit": 0.384,
         "age": 25,
         "age_factor": 1.017,
-        "market_value_available": false,
-        "market_value_factor": 1.0,
+        "market_value_available": true,
+        "market_value_factor": 1.015,
         "league_factor": 1.0,
         "team_factor": 1.009,
         "league_id": "ENG-PL",

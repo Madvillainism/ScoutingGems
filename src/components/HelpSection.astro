@@ -1,0 +1,150 @@
+---
+import graphData from "../data/scouting_graph_data.json";
+const meta = (graphData.meta ?? {}) as any;
+const agesCoverage = meta.enrichment?.ages?.coverage ?? null;
+const agesTotal = meta.enrichment?.ages?.total ?? null;
+const marketCoverage = meta.enrichment?.market_values?.coverage ?? null;
+const marketTotal = meta.enrichment?.market_values?.total ?? null;
+const caiCoverage = meta.enrichment?.context_adjusted?.coverage ?? null;
+const nodesTotal = meta.enrichment?.context_adjusted?.total ?? null;
+---
+
+<section id="ayuda" class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4 md:p-6">
+  <details class="group">
+    <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <span class="text-xs uppercase tracking-wider text-[#95BFE5] font-semibold">AYUDA</span>
+        <h2 class="text-xl font-bold text-white mt-0.5">¿Qué engloban el Clutch Factor y el Big Stage Index?</h2>
+        <p class="text-xs text-slate-400 mt-1">
+          Guía rápida de las métricas de escenario: cómo se pondera un partido, qué mide cada índice y cómo se usan.
+        </p>
+      </div>
+      <span class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 group-open:hidden">Desplegar ayuda</span>
+      <span class="hidden text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 group-open:inline">Ocultar ayuda</span>
+    </summary>
+
+    <div class="mt-4 space-y-4 border-t border-slate-800 pt-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <article class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="text-sm font-semibold text-[#95BFE5]">Big Stage Index (BSI)</h3>
+            <span class="font-mono text-[10px] text-slate-500">escala 0–100</span>
+          </div>
+          <p class="mt-2 text-xs text-slate-300 leading-relaxed">
+            Mide <strong>cuánto peso tienen los partidos importantes</strong> en la temporada de un jugador.
+            No dice si rinde mejor o peor: mide su exposición a contextos de alta exigencia (rival fuerte,
+            jornada decisiva, choque de arriba o duelo de permanencia).
+          </p>
+          <div class="mt-3 rounded-lg bg-slate-950/70 border border-slate-800 p-2.5">
+            <p class="text-[10px] uppercase tracking-wider text-slate-500">Fórmula</p>
+            <p class="mt-1 font-mono text-[11px] text-slate-200 leading-relaxed">
+              BSI = 100 × Σ(minutos × importancia_partido) / Σ(minutos)
+            </p>
+            <p class="mt-1 text-[10px] text-slate-500">
+              La importancia de cada partido es un percentil global 0–1 calculado a partir de liga, jornada,
+              clasificación y TSI del rival.
+            </p>
+          </div>
+          <ul class="mt-3 space-y-1.5 text-[11px] text-slate-400">
+            <li><strong class="text-slate-300">Alto (≈70–100):</strong> muchos minutos en partidos de máxima importancia.</li>
+            <li><strong class="text-slate-300">Medio (≈40–70):</strong> exposición intermedia.</li>
+            <li><strong class="text-slate-300">Bajo (&lt;40):</strong> pocos minutos en partidos importantes o un contexto de liga con menor peso.</li>
+          </ul>
+        </article>
+
+        <article class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="text-sm font-semibold text-[#F77F00]">Clutch Factor (CF)</h3>
+            <span class="font-mono text-[10px] text-slate-500">neutro 1,00 · rango ≈0,75–1,25</span>
+          </div>
+          <p class="mt-2 text-xs text-slate-300 leading-relaxed">
+            Compara el <strong>rendimiento en partidos de alta importancia</strong> (importancia ≥ 0,70) con el
+            rendimiento base del propio jugador. Es una señal relativa dentro de su macro-rol, no una nota
+            absoluta de calidad.
+          </p>
+          <div class="mt-3 rounded-lg bg-slate-950/70 border border-slate-800 p-2.5">
+            <p class="text-[10px] uppercase tracking-wider text-slate-500">Fórmula</p>
+            <p class="mt-1 font-mono text-[11px] text-slate-200 leading-relaxed">
+              CF = 1 + 0,20 × clip(z, −1,5, 1,5) × min_grandes / (min_grandes + 300)
+            </p>
+            <p class="mt-1 text-[10px] text-slate-500">
+              ratio = rendimiento en partidos grandes / rendimiento base; z = desviación de ese ratio frente
+              a los jugadores del mismo macro-rol con al menos 90 minutos en partidos grandes.
+            </p>
+          </div>
+          <ul class="mt-3 space-y-1.5 text-[11px] text-slate-400">
+            <li><strong class="text-slate-300">&gt; 1,00:</strong> rinde por encima de su base cuando sube el escenario.</li>
+            <li><strong class="text-slate-300">≈ 1,00:</strong> rendimiento neutro o muestra insuficiente (se contrae hacia 1,00).</li>
+            <li><strong class="text-slate-300">&lt; 1,00:</strong> su rendimiento baja en los partidos de mayor exigencia.</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-4">
+        <article class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+            Cómo se decide qué partido es importante
+          </h3>
+          <p class="mt-2 text-xs text-slate-400 leading-relaxed">
+            Cada equipo-partido recibe una puntuación de importancia que después se convierte en percentil
+            global entre todos los partidos de la muestra:
+          </p>
+          <div class="mt-2 rounded-lg bg-slate-950/70 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-200 leading-relaxed">
+            importancia = elo_liga × peso_jornada × factor_rival × (1 + bonus_gancho)
+          </div>
+          <ul class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] text-slate-400">
+            <li><strong class="text-slate-300">Liga:</strong> elo_weight (Premier y LaLiga 1,00; Championship 0,78; Hypermotion 0,76).</li>
+            <li><strong class="text-slate-300">Jornada:</strong> 0,55 base + hasta 0,45 según avance la temporada + 0,10 en la última jornada.</li>
+            <li><strong class="text-slate-300">Rival:</strong> 0,60 + 0,65 × TSI rival + 0,25 extra si el rival es más fuerte que el propio equipo.</li>
+            <li><strong class="text-slate-300">Gancho:</strong> +0,12 en choques entre equipos del top-8 y +0,10 entre equipos de la parte baja.</li>
+          </ul>
+          <p class="mt-3 text-[10px] text-slate-500">
+            Los partidos con percentil ≥ 0,70 se consideran «partidos grandes» para el Clutch Factor.
+            En la ponderación de la proyección y de las recomendaciones, el peso de escenario va de 0,5
+            (partido de baja importancia) a 2,0 (partido muy importante).
+          </p>
+        </article>
+
+        <article class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+            Dónde se utilizan
+          </h3>
+          <ul class="mt-2 space-y-2 text-[11px] text-slate-400">
+            <li>
+              <strong class="text-slate-300">Recomendaciones Top-5:</strong> la similitud base del modelo se
+              multiplica por un ajuste de contexto (CAI), por el Clutch Factor y por el Big Stage Index.
+              La similitud original se sigue mostrando como «Base».
+            </li>
+            <li>
+              <strong class="text-slate-300">Proyección a 3 años:</strong> el índice actual y su desglose
+              incorporan el CAI (edad, valor de mercado, liga y equipo), el Clutch Factor y el Big Stage Index.
+            </li>
+            <li>
+              <strong class="text-slate-300">Modelos base:</strong> los enlaces, posiciones y métricas de los
+              cuatro modelos de similitud no se modifican; estas capas son aditivas y trazables.
+            </li>
+          </ul>
+          <div class="mt-3 flex flex-wrap gap-1.5 text-[10px]">
+            {agesCoverage != null && agesTotal != null && (
+              <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Edad: {agesCoverage}/{agesTotal}</span>
+            )}
+            {marketCoverage != null && marketTotal != null && (
+              <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Valor de mercado: {marketCoverage}/{marketTotal}</span>
+            )}
+            {caiCoverage != null && nodesTotal != null && (
+              <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">CAI: {caiCoverage}/{nodesTotal}</span>
+            )}
+          </div>
+        </article>
+      </div>
+
+      <div class="rounded-xl border border-[#F77F00]/40 bg-[#F77F00]/5 p-3 text-[11px] text-slate-400 leading-relaxed">
+        <strong class="text-slate-200">Límite importante:</strong> la muestra 2025/26 cubre ENG-PL, ENG-C,
+        SPA-PD y SPA-SD. No incluye Champions League, Europa League ni finales continentales, así que la
+        importancia se aproxima con liga, jornada, clasificación y TSI del rival. El Clutch Factor es una
+        señal relativa intra-rol con contracción por minutos: úsalo junto al Big Stage Index y el contexto,
+        no como veredicto aislado.
+      </div>
+    </div>
+  </details>
+</section>
