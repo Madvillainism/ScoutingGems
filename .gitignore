@@ -21,6 +21,8 @@ src/data/parquets_2526/
 src/data/build_parquets_2526.py
 src/data/check_parquets.py
 src/data/inspect_parquet_2526.py
+src/data/enrich_2526_roadmap.py
+src/data/external_cache/
 
 # Python pipeline
 pipeline/.venv/

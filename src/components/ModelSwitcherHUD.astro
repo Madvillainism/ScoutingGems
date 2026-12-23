@@ -1,6 +1,8 @@
 ---
 import graphData from "../data/scouting_graph_data.json";
 import type { ScoutingData } from "../types/scouting";
+import { AGE_FILTERS } from "../lib/data";
+import ArchetypeBuilder from "./ArchetypeBuilder.astro";
 
 const data = graphData as unknown as ScoutingData;
 const roles = data.meta.roles;
@@ -15,6 +17,19 @@ const LEAGUE_LABELS: Record<string, string> = {
   "SPA-SD": "LaLiga Hypermotion",
 };
 const leagueLabel = (code: string) => LEAGUE_LABELS[code] ?? code;
+const archetypes = data.meta.archetypes ?? [];
+const archetypesByRole = roles.map((role) => ({
+  role,
+  items: archetypes.filter((a) => a.role === role),
+}));
+const styleLabels = [
+  ...new Set(Object.values(data.meta.team_styles ?? {}).map((s) => s.label)),
+].sort();
+const popularTeams = data.meta.popular_teams ?? [];
+const styleDimensions = data.meta.style_dimensions ?? [];
+const agesMeta = data.meta.enrichment?.ages;
+const statsMeta = data.meta.enrichment?.display_stats;
+const styleMeta = data.meta.enrichment?.team_styles;
 ---
 
 <section class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4">
@@ -52,12 +67,48 @@ const leagueLabel = (code: string) => LEAGUE_LABELS[code] ?? code;
         {roles.map((role) => <option value={role}>{role}</option>)}
       </select>
     </div>
+    <div>
+      <label for="hud-age" class="text-[11px] text-slate-400">Edad (calculada desde la fecha de nacimiento)</label>
+      <select id="hud-age" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+        {AGE_FILTERS.map((item) => <option value={item.value}>{item.label}</option>)}
+      </select>
+    </div>
+    <div>
+      <label for="hud-archetype" class="text-[11px] text-slate-400">Arquetipo (GMM puro por rol)</label>
+      <select id="hud-archetype" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+        <option value="ALL">Todos los arquetipos</option>
+        {archetypesByRole.map((group) => (
+          <optgroup label={group.role}>
+            {group.items.map((item) => (
+              <option value={String(item.id)}>{item.label} ({item.size})</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </div>
+    <div>
+      <label for="hud-style" class="text-[11px] text-slate-400">Estilo táctico del equipo (eventing 2025/26)</label>
+      <select id="hud-style" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+        <option value="ALL">Todos los estilos</option>
+        <option value="No disponible">Sin estilo disponible</option>
+        {styleLabels.map((label) => <option value={label}>{label}</option>)}
+      </select>
+    </div>
+    <div class="flex items-end">
+      <button
+        id="hud-reset-filters"
+        type="button"
+        class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-2 rounded-lg cursor-pointer"
+      >
+        Limpiar filtros
+      </button>
+    </div>
   </div>
 
   <div class="flex flex-wrap items-center gap-3 mt-4 text-xs">
     <label class="flex items-center gap-2 cursor-pointer">
       <input id="hud-hybrids" type="checkbox" class="accent-[#95BFE5]" />
-      Perfiles híbridos
+      Perfiles híbridos del modelo
     </label>
     <div class="flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg p-1">
       <button id="hud-raw" type="button" class="px-3 py-1 rounded-md">Métricas puras /90</button>
@@ -73,10 +124,85 @@ const leagueLabel = (code: string) => LEAGUE_LABELS[code] ?? code;
     <span id="hud-status" class="text-slate-500"></span>
     <span id="hud-counts" class="text-slate-500 font-mono"></span>
   </div>
+
+  <p class="mt-2 text-[11px] text-slate-500">
+    Cobertura: {agesMeta ? `${agesMeta.coverage ?? 0}/${agesMeta.total ?? data.nodes.length} edades` : "edades"} ·
+    {statsMeta?.n_metrics ?? 29} estadísticas ampliadas ·
+    {styleMeta?.n_teams ?? Object.keys(data.meta.team_styles ?? {}).length} equipos con estilo táctico ·
+    Los cuatro modelos de similitud no cambian.
+  </p>
+
+  {
+    popularTeams.length > 0 && (
+      <div class="mt-5 border-t border-slate-800 pt-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+            Estilos tácticos de equipos populares
+          </h3>
+          <span class="text-[10px] text-slate-500">
+            Percentiles 0–1 entre los {styleMeta?.n_teams ?? 0} equipos de la muestra · fuente: eventing 2025/26
+          </span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-3">
+          {popularTeams.map((team) => (
+            <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-3 flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="text-sm text-slate-100">{team.display_name}</strong>
+                <span
+                  class={`text-[10px] px-2 py-0.5 rounded-full ${
+                    team.available
+                      ? "bg-[#95BFE5]/15 text-[#95BFE5]"
+                      : "bg-slate-800 text-slate-500"
+                  }`}
+                >
+                  {team.available ? "Disponible" : "No disponible"}
+                </span>
+              </div>
+              {team.style ? (
+                <>
+                  <p class="text-xs text-slate-300">{team.style.label}</p>
+                  <p class="text-[10px] text-slate-500">
+                    {team.style.traits.join(" · ")} · {team.style.matches} partidos
+                  </p>
+                  <div class="space-y-1.5 mt-1">
+                    {styleDimensions.map((dim) => (
+                      <div>
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                          <span>{dim.label}</span>
+                          <span class="font-mono">{Math.round((team.style!.scores[dim.key] ?? 0) * 100)}</span>
+                        </div>
+                        <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden mt-0.5">
+                          <div
+                            class="h-full bg-[#95BFE5]"
+                            style={`width:${Math.max(0, Math.min(100, (team.style!.scores[dim.key] ?? 0) * 100)).toFixed(0)}%`}
+                          ></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    data-popular-style={team.style.label}
+                    class="popular-style-btn mt-1 text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-[#670E36] text-slate-200 transition cursor-pointer"
+                  >
+                    Filtrar por este estilo
+                  </button>
+                </>
+              ) : (
+                <p class="text-[11px] text-slate-500 leading-relaxed">{team.note}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  <ArchetypeBuilder />
 </section>
 
 <script>
-  import { loadData, pct } from "../lib/data";
+  import { loadData, nodeMatchesFilters, pct } from "../lib/data";
   import { scoutingState } from "../lib/scoutingState";
   import type { ModelKey } from "../types/scouting";
 
@@ -85,16 +211,23 @@ const leagueLabel = (code: string) => LEAGUE_LABELS[code] ?? code;
   const search = document.getElementById("hud-search") as HTMLInputElement;
   const league = document.getElementById("hud-league") as HTMLSelectElement;
   const role = document.getElementById("hud-role") as HTMLSelectElement;
+  const age = document.getElementById("hud-age") as HTMLSelectElement;
+  const archetype = document.getElementById("hud-archetype") as HTMLSelectElement;
+  const style = document.getElementById("hud-style") as HTMLSelectElement;
   const hybrids = document.getElementById("hud-hybrids") as HTMLInputElement;
   const rawBtn = document.getElementById("hud-raw") as HTMLButtonElement;
   const adjustedBtn = document.getElementById("hud-adjusted") as HTMLButtonElement;
+  const resetFilters = document.getElementById("hud-reset-filters") as HTMLButtonElement;
   const metricsEl = document.getElementById("hud-metrics")!;
   const statusEl = document.getElementById("hud-status")!;
   const countsEl = document.getElementById("hud-counts")!;
   const themeBtn = document.getElementById("hud-theme") as HTMLButtonElement;
+  const popularStyleButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-popular-style]")];
 
   let theme: "dark" | "light" =
     localStorage.getItem("scouting-theme") === "light" ? "light" : "dark";
+  // La edad se calcula con la fecha actual cada vez que se evalúan filtros.
+  let ageNow = new Date();
   function applyTheme() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("scouting-theme", theme);
@@ -129,15 +262,25 @@ const leagueLabel = (code: string) => LEAGUE_LABELS[code] ?? code;
 
   function renderStatus() {
     const s = scoutingState.snapshot;
+    ageNow = new Date();
+    const query = s.searchQuery.trim().toLowerCase();
     const count = data.nodes.filter(
       (n) =>
-        (s.leagueFilter === "ALL" || n.league_id === s.leagueFilter) &&
-        (s.roleFilter === "ALL" || n.role === s.roleFilter) &&
-        (!s.searchQuery ||
-          n.name.toLowerCase().includes(s.searchQuery.toLowerCase()) ||
-          n.team.toLowerCase().includes(s.searchQuery.toLowerCase())),
+        nodeMatchesFilters(n, s, ageNow) &&
+        (!query ||
+          n.name.toLowerCase().includes(query) ||
+          n.team.toLowerCase().includes(query)),
     ).length;
-    statusEl.textContent = `${count} jugadores visibles`;
+    statusEl.textContent = `${count} ${count === 1 ? "jugador visible" : "jugadores visibles"}`;
+  }
+
+  function renderPopularButtons() {
+    const active = scoutingState.get("styleFilter");
+    popularStyleButtons.forEach((button) => {
+      const isActive = button.dataset.popularStyle === active;
+      button.classList.toggle("bg-[#670E36]", isActive);
+      button.classList.toggle("text-white", isActive);
+    });
   }
 
   modelSelect.addEventListener("change", () => scoutingState.set("activeModel", modelSelect.value as ModelKey));
@@ -167,19 +310,43 @@ const leagueLabel = (code: string) => LEAGUE_LABELS[code] ?? code;
   });
   league.addEventListener("change", () => scoutingState.set("leagueFilter", league.value));
   role.addEventListener("change", () => scoutingState.set("roleFilter", role.value));
+  age.addEventListener("change", () => scoutingState.set("ageFilter", age.value));
+  archetype.addEventListener("change", () => scoutingState.set("archetypeFilter", archetype.value));
+  style.addEventListener("change", () => scoutingState.set("styleFilter", style.value));
   hybrids.addEventListener("change", () => scoutingState.set("highlightHybridsOnly", hybrids.checked));
   rawBtn.addEventListener("click", () => scoutingState.set("contextMode", "raw"));
   adjustedBtn.addEventListener("click", () => scoutingState.set("contextMode", "team_adjusted"));
+  resetFilters.addEventListener("click", () => {
+    scoutingState.patch({
+      leagueFilter: "ALL",
+      roleFilter: "ALL",
+      ageFilter: "ALL",
+      archetypeFilter: "ALL",
+      styleFilter: "ALL",
+      searchQuery: "",
+      highlightHybridsOnly: false,
+    });
+  });
+  popularStyleButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const label = button.dataset.popularStyle ?? "ALL";
+      scoutingState.set("styleFilter", scoutingState.get("styleFilter") === label ? "ALL" : label);
+    });
+  });
 
   scoutingState.subscribe("change", (state) => {
     renderMetrics();
     if (state.activeModel !== (modelSelect.value as ModelKey)) modelSelect.value = state.activeModel;
     if (state.leagueFilter !== league.value) league.value = state.leagueFilter;
     if (state.roleFilter !== role.value) role.value = state.roleFilter;
+    if (state.ageFilter !== age.value) age.value = state.ageFilter;
+    if (state.archetypeFilter !== archetype.value) archetype.value = state.archetypeFilter;
+    if (state.styleFilter !== style.value) style.value = state.styleFilter;
     if (state.searchQuery !== search.value) search.value = state.searchQuery;
     if (state.highlightHybridsOnly !== hybrids.checked) hybrids.checked = state.highlightHybridsOnly;
     renderMode();
     renderStatus();
+    renderPopularButtons();
   });
 
   const counts = [...new Set(data.nodes.map((n) => n.league_id))]
@@ -191,4 +358,5 @@ const leagueLabel = (code: string) => LEAGUE_LABELS[code] ?? code;
   renderMetrics();
   renderMode();
   renderStatus();
+  renderPopularButtons();
 </script>

@@ -56,7 +56,13 @@ const roles = (graphData.meta?.roles ??
 </section>
 
 <script>
-  import { METRIC_LABELS } from "../lib/data";
+  import {
+    METRIC_LABELS,
+    bigStageIndexFor,
+    clutchFactorFor,
+    contextComparison,
+    contextIndexFor,
+  } from "../lib/data";
   import {
     axesForRole,
     boundsForRole,
@@ -133,6 +139,32 @@ const roles = (graphData.meta?.roles ??
     const roleAxes = axesForRole(rawData, a.role);
     const cos = cosineSimilarity(a, b, roleBounds);
     const crossRole = a.role !== b.role;
+    const cmp = contextComparison(rawData as any, a, b);
+    const caiA = contextIndexFor(a);
+    const caiB = contextIndexFor(b);
+    const cfA = clutchFactorFor(a);
+    const cfB = clutchFactorFor(b);
+    const bsiA = bigStageIndexFor(a, 50);
+    const bsiB = bigStageIndexFor(b, 50);
+    const deltaSign = cmp.delta >= 0 ? "+" : "";
+    const factorRows = cmp.rows
+      .map((row) => {
+        const ratioText =
+          Math.abs(row.deltaPct) < 0.05
+            ? "="
+            : `${row.deltaPct > 0 ? "+" : ""}${row.deltaPct.toFixed(1)}%`;
+        const ratioClass =
+          Math.abs(row.deltaPct) < 0.05
+            ? "text-slate-500"
+            : row.deltaPct > 0
+              ? "text-emerald-300"
+              : "text-rose-300";
+        return `<div class="flex items-baseline justify-between gap-2 py-0.5 border-b border-slate-800/60 last:border-0">
+          <span class="text-slate-400">${row.label}</span>
+          <span class="font-mono text-[10px] text-slate-400">${row.aText} · ${row.bText} <span class="${ratioClass}">${ratioText}</span></span>
+        </div>`;
+      })
+      .join("");
 
     result.innerHTML = `
       <p><strong class="text-white">${a.name}</strong> (${a.team} · ${a.role}) vs <strong class="text-white">${b.name}</strong> (${b.team} · ${b.role})</p>
@@ -143,6 +175,14 @@ const roles = (graphData.meta?.roles ??
           ? `<p class="text-emerald-400">Arista en el grafo k-NN: <span class="font-mono font-semibold">${(w * 100).toFixed(1)}%</span></p>`
           : `<p class="text-amber-400">Sin arista directa en el grafo k-NN (jugadores distantes / sin similitud suficiente).</p>`
       }
+      <div class="mt-4 pt-3 border-t border-slate-800 space-y-1.5">
+        <p class="text-xs uppercase tracking-wider text-[#95BFE5] font-semibold">Contexto y escenario</p>
+        <p>Context Adjusted Index: <span class="font-mono text-[#F77F00]">${caiA.toFixed(1)}</span> vs <span class="font-mono text-[#95BFE5]">${caiB.toFixed(1)}</span> · Δ <span class="font-mono">${deltaSign}${cmp.delta.toFixed(1)}</span></p>
+        <p class="text-xs text-slate-400">${cmp.verdict}</p>
+        <p class="text-xs">Clutch Factor: <span class="font-mono">${cfA.toFixed(2)}</span> vs <span class="font-mono">${cfB.toFixed(2)}</span> · Big Stage Index: <span class="font-mono">${bsiA.toFixed(1)}</span> vs <span class="font-mono">${bsiB.toFixed(1)}</span></p>
+        <div class="text-[11px] mt-2">${factorRows}</div>
+        <p class="text-[10px] text-slate-500">El ajuste de contexto, Clutch y escenario se aplica a recomendaciones y proyección; no modifica los 4 modelos base.</p>
+      </div>
     `;
     legend.classList.remove("hidden");
     document.getElementById("legend-p1")!.textContent = a.name.split(" ").slice(-1)[0];

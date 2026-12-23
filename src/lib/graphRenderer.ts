@@ -1,5 +1,5 @@
 import type { ModelKey, ScoutingData } from "../types/scouting";
-import { hybridIds } from "./data";
+import { hybridIds, nodeMatchesFilters, type NodeFilterState } from "./data";
 import type { ScoutingState } from "./scoutingState";
 
 interface Point {
@@ -54,6 +54,9 @@ export class GraphRenderer {
   private hoverId: number | null = null;
   private leagueFilter = "ALL";
   private roleFilter = "ALL";
+  private ageFilter = "ALL";
+  private archetypeFilter = "ALL";
+  private styleFilter = "ALL";
   private hybridsOnly = false;
   private hybridSet = new Set<number>();
 
@@ -101,6 +104,9 @@ export class GraphRenderer {
     this.compareId = state.comparePlayerId;
     this.leagueFilter = state.leagueFilter;
     this.roleFilter = state.roleFilter;
+    this.ageFilter = state.ageFilter ?? "ALL";
+    this.archetypeFilter = state.archetypeFilter ?? "ALL";
+    this.styleFilter = state.styleFilter ?? "ALL";
     this.hybridsOnly = state.highlightHybridsOnly;
   }
 
@@ -359,8 +365,14 @@ export class GraphRenderer {
   private visible(id: number): boolean {
     const node = this.data.nodes.find((n) => n.id === id);
     if (!node) return false;
-    if (this.leagueFilter !== "ALL" && node.league_id !== this.leagueFilter) return false;
-    if (this.roleFilter !== "ALL" && node.role !== this.roleFilter) return false;
+    const filters: NodeFilterState = {
+      leagueFilter: this.leagueFilter,
+      roleFilter: this.roleFilter,
+      ageFilter: this.ageFilter,
+      archetypeFilter: this.archetypeFilter,
+      styleFilter: this.styleFilter,
+    };
+    if (!nodeMatchesFilters(node, filters)) return false;
     if (this.hybridsOnly && !this.hybridSet.has(id)) return false;
     return true;
   }

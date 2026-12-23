@@ -26,7 +26,7 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 | **statsbombpy** | Descarga de eventos y partidos de StatsBomb Open Data |
 | **pandas** | Manipulación tabular de los datos de entrada |
 | **NumPy** | Álgebra de features y matrices de similitud |
-| **scikit-learn** | KMeans, GaussianMixture (GMM K=15), Silhouette, Davies-Bouldin y NMI |
+| **scikit-learn** | KMeans, GaussianMixture (3 componentes por macro-rol = 15 arquetipos), Silhouette, Davies-Bouldin y NMI |
 | **umap-learn** | Reducción de dimensionalidad a 2D de las proyecciones |
 | **NetworkX** | Grafo k-NN base y layout inicial |
 | **PyTorch + PyTorch Geometric** | GraphSAGE (`SAGEConv`) y LightGCN entrenados con link prediction / BPR |
@@ -39,11 +39,20 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 
 ## Fuentes de datos y créditos
 
-- **StatsBomb**: [Open Data](https://github.com/statsbomb/open-data). Eventos de la Premier
-  League 2015/16 usados para las métricas por 90' y las firmas espaciales 4×3. StatsBomb no ha
-  revisado ni respalda este trabajo.
+- **Eventing Stats Perform 2025/26**: eventos de `ENG-PL`, `ENG-C`, `SPA-PD` y `SPA-SD` para
+  las 10 métricas del modelo, las 29 estadísticas ampliadas y los estilos tácticos por equipo
+  (86 equipos). PSG no aparece en la muestra porque la Ligue 1 no está incluida.
+- **Wikidata**: [wikidata.org](https://www.wikidata.org/). Fechas de nacimiento de futbolistas
+  obtenidas por etiqueta exacta y club; la edad se calcula en el cliente a partir de la fecha
+  completa (`date_of_birth`) para que sea dinámica.
+- **Transfermarkt (snapshot abierto)**: [dcaribou/transfermarkt-datasets](https://github.com/dcaribou/transfermarkt-datasets)
+  (CC0-1.0, actualizado a 6 de julio de 2026). Fechas de nacimiento contrastadas y valor de
+  mercado opcional de referencia, siempre con fecha y fuente; no se usa para entrenar modelos.
+- **StatsBomb**: [Open Data](https://github.com/statsbomb/open-data). Eventos históricos de la
+  Premier League 2015/16 usados en las fases iniciales (métricas por 90' y firmas espaciales 4×3).
+  StatsBomb no ha revisado ni respalda este trabajo.
 - **FBRef**: [fbref.com](https://fbref.com/). Estadísticas `standard` y `shooting` de la EFL
-  Championship 2015/16 para la ingesta de jugadores de Tier 2.
+  Championship 2015/16 para la ingesta histórica de jugadores de Tier 2.
 - **Fjelstul English Football Database**: [jfjelstul/englishfootball](https://github.com/jfjelstul/englishfootball).
   Clasificaciones históricas (posición, PPG, GD/90) para el `team_strength_index`.
 > Aviso académico: este proyecto es un TFM. Las marcas y los datos pertenecen a sus propietarios;
@@ -53,9 +62,41 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 
 - `src/data/scouting_graph_data.json`: **1.752 jugadores** de la temporada 2025/26
   (`ENG-PL`, `ENG-C`, `SPA-PD`, `SPA-SD`), con `league_id`, `spatial_imputed`,
-  `team_strength_index`, `context_adjusted_score`, GMM (`gmm_cluster_id`, `archetype_mix`,
-  `is_hybrid_profile`) y 4 modelos (`cosine_baseline`, `umap_clustering`, `graphsage`,
-  `lightgcn`) con `positions` y `links` sobre los 1.752 nodos.
+  `team_strength_index`, `context_adjusted_score` (0–1), `context_adjusted_index` (0–100),
+  `context_adjusted_components`, `clutch_factor`, `big_stage_index` y `clutch_components`,
+  4 modelos (`cosine_baseline`, `umap_clustering`, `graphsage`, `lightgcn`) con `positions`
+  y `links` sobre los 1.752 nodos.
+- Capas aditivas del dataset 2025/26:
+  - **Edad dinámica**: `date_of_birth` (AAAA-MM-DD), `age_source` y `age_confidence`;
+    1.565 de 1.752 nodos con fecha válida (Wikidata y snapshot de Transfermarkt).
+  - **Arquetipos puros por rol**: GMM de 3 componentes por macro-rol (15 en total) con nombres
+    descriptivos en `archetype_id`, `archetype_label`, `archetype_mix` y `archetype_confidence`.
+    Se conservan `cluster_id` / `cluster_label` originales para que `purity@5` siga siendo
+    trazable frente a la segmentación de referencia.
+  - **Estadísticas ampliadas**: 29 métricas de eventing 2025/26 en `display_stats` (goles,
+    asistencias, xG, npxG, xA, pases, progresión, centros, regates, defensa, etc.),
+    paginadas en el inspector y ausentes de los 4 modelos de similitud.
+  - **Estilos tácticos por equipo**: 6 dimensiones (posesión, progresión, verticalidad, presión
+    alta, amplitud y ritmo) en `meta.team_styles` para 86 equipos; panel de equipos populares
+    con Real Madrid, Barcelona y Liverpool, y estado explícito de no disponibilidad para PSG.
+  - **Progresión a 3 años**: `progression_basis` (ajuste de métricas del rol, arquetipo, estilo
+    y fiabilidad por minutos) y `meta.progression_method`; la curva se calcula en el cliente
+    desde la edad y es una proyección transparente basada en supuestos, no una serie observada.
+  - **Valor de mercado opcional**: 1.001 referencias recientes de Transfermarkt con fecha y
+    fuente; marcadas con `used_in_models: false`.
+  - **Context Adjusted Index (CAI)**: índice 0–100 que multiplica el rendimiento normalizado
+    del macro-rol por factores de edad (fecha de nacimiento), valor de mercado (logarítmico,
+    neutro si falta), nivel de liga (`elo_weight`) y fuerza del equipo (TSI). Los componentes
+    quedan en `context_adjusted_components` y la metodología en `meta.context_method`.
+  - **Clutch Factor y Big Stage Index**: a partir del eventing 2025/26 se pondera cada partido
+    por liga, jornada, clasificación y TSI del rival; `big_stage_index` (0–100) mide la
+    exposición ponderada a partidos importantes y `clutch_factor` (≈0,75–1,25, neutro 1,00)
+    compara el rendimiento en esos partidos con la base del jugador (con contracción por
+    minutos). Fórmulas y límites en `meta.clutch_method`.
+  - **Capa de ajuste explícita**: las recomendaciones Top-5 se reordenan por
+    `similitud_base × contexto × Clutch × Big Stage` y la proyección incorpora los mismos
+    factores; los cuatro modelos base (`links`, `positions` y métricas) permanecen intactos.
+    Ver `meta.model_adjustment`.
 - `src/data/scouting_graph_data_old.json`: dataset histórico 2015/16 de 916 jugadores
   (404 Premier League + 512 Championship), base de las fases 1–4.
 - 10 métricas `/90`, 24 zonas espaciales 4×3, 5 macro-roles, glosario de métricas y contexto
@@ -68,7 +109,13 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 3. **Fase 3**: GraphSAGE auto-supervisado y LightGCN bipartito; `purity@5`,
    `role_purity_at_5`, `cross_role_neighbor_rate` y `cross_league_neighbor_rate`.
 4. **Fase 4**: contexto competitivo, store reactivo, motor Canvas 2D, inspector táctico y
-   GMM (K=15) de arquetipos latentes.
+   GMM de arquetipos latentes.
+5. **Fase 5**: edades dinámicas, arquetipos puros por rol con nombres descriptivos,
+   estadísticas ampliadas paginadas, estilos tácticos por equipo, curva de progresión a 3 años
+   y renombrado de los modelos como espacios de similitud coseno.
+6. **Fase 6**: contexto competitivo relativo (Context Adjusted Index), Clutch Factor y Big
+   Stage Index ponderados por importancia del partido y fuerza del rival, integrados de forma
+   explícita y trazable en recomendaciones, comparador, tabla y proyección.
 
 ## Modelos y métricas
 
@@ -78,24 +125,63 @@ rejilla 4×3. Las estadísticas y los patrones espaciales pesan 0,55 y 0,45. Una
 al rol del jugador toma el valor neutro 0,5. LightGCN aplica enmascaramiento estricto de esas
 dimensiones en el grafo.
 
-| Modelo | Qué compara | Grafo | Métrica principal |
-| --- | --- | --- | --- |
-| `cosine_baseline` | Similitud coseno directa entre vectores de características. | k-NN jugador a jugador. | `purity@5`. |
-| `umap_clustering` | Proximidad en la proyección UMAP y partición KMeans. | Vecinos Top-K en el espacio reducido. | `purity@5` de la partición. |
-| `graphsage` | Similitud entre embeddings de 32 dimensiones aprendidos con dos capas SAGEConv y link prediction auto-supervisado desde el k-NN base. | k-NN jugador a jugador sobre embeddings. | `purity@5`. |
-| `lightgcn` | Embeddings derivados de la co-ocurrencia ponderada jugador y característica. | Bipartito jugador↔(10 métricas y 24 zonas), tres capas de propagación simétrica y BPR. | `purity@5`. |
+| Modelo | Nombre visible | Qué compara | Grafo | Métrica principal |
+| --- | --- | --- | --- | --- |
+| `cosine_baseline` | Coseno · Métricas agregadas | Similitud coseno directa entre vectores de 10 métricas agregadas + 24 zonas. | k-NN jugador a jugador. | `purity@5`. |
+| `umap_clustering` | Coseno · UMAP 10D | Similitud coseno en el espacio latente UMAP de 10 dimensiones y partición KMeans. | Vecinos Top-K en el espacio reducido. | `purity@5` de la partición. |
+| `graphsage` | Coseno · GraphSAGE | Similitud coseno entre embeddings de 32 dimensiones aprendidos con dos capas SAGEConv y link prediction auto-supervisado desde el k-NN base. | k-NN jugador a jugador sobre embeddings. | `purity@5`. |
+| `lightgcn` | Coseno · LightGCN bipartito | Similitud coseno entre embeddings derivados de la co-ocurrencia ponderada jugador y característica. | Bipartito jugador↔(10 métricas y 24 zonas), tres capas de propagación simétrica y BPR. | `purity@5`. |
 
 | Métrica | Qué mide |
 | --- | --- |
-| `purity@5` | Coherencia de los cinco vecinos con `cluster_id`. |
+| `purity@5` | Coherencia de los cinco vecinos con `cluster_id` (segmentación GMM de referencia conservada). |
 | `role_purity@5` | Coherencia de los cinco vecinos con el macro-rol. |
 | `cross_role_neighbor_rate` | Fracción de vecinos de otro macro-rol. |
 | `cross_league_neighbor_rate` | Fracción de vecinos de otra competición. |
 
 Las tres primeras métricas se calculan en `pipeline/gnn_models.py`.
 `cross_league_neighbor_rate` se añade en `src/data/retrain_models_pl_ch.py`.
-`purity@5` mide consistencia interna con `cluster_id`, el resultado
-de KMeans sobre UMAP, y no mide calidad externa.
+`purity@5` mide consistencia interna con `cluster_id` (GMM mixto de referencia conservado),
+no con los arquetipos puros por rol, y no mide calidad externa. Las capas de edad,
+estadísticas ampliadas, estilos y progresión son aditivas: no modifican `links`, `positions`
+ni las 10 métricas de entrada de los cuatro modelos.
+
+### Notas metodológicas
+
+- **Arquetipos**: cada macro-rol se modela con su propio GMM de 3 componentes sobre sus 6
+  métricas normalizadas (55 %) y 24 zonas espaciales (45 %). Las etiquetas son descriptivas y
+  los componentes no cruzan macro-roles; `archetype_mix` muestra la mezcla posterior.
+- **Estilos de equipo**: percentiles 0–1 entre los 86 equipos de la muestra a partir de
+  posesión, progresión, verticalidad, presión alta, amplitud y ritmo.
+- **Curva de progresión**: índice 0–100 que combina rendimiento normalizado del rol,
+  ajuste al arquetipo y al estilo del equipo, modulado por una curva de madurez por edad y por
+  la fiabilidad de minutos, junto con el CAI, el Clutch Factor y el Big Stage Index. Solo existe
+  una temporada (2025/26), por lo que es una proyección orientativa con banda de incertidumbre
+  creciente y no una predicción validada.
+- **Context Adjusted Index (CAI)**: `100 × metric_fit × age_factor × market_value_factor ×
+  league_factor × team_factor`, acotado a 0–100. `metric_fit` es la media de las 6 métricas del
+  macro-rol normalizadas por sus bounds; el factor de edad se interpola entre 18 y 40 años
+  (referencia 06/07/2026); el de valor de mercado usa `1 + 0,05 × clip((log10(valor) − 6,7),
+  −1,2, 1,5)` y es neutro si falta; el de liga es `0,60 + 0,40 × elo_weight`; el de equipo es
+  `1 + 0,06 × (0,50 − TSI)`. Un jugador de liga o equipo de menor nivel rinde menos por el
+  mismo rendimiento bruto, y la comparación directa muestra la brecha por factor.
+- **Importancia de partido, Clutch y Big Stage**: cada equipo-partido recibe
+  `importancia = elo_liga × (0,55 + 0,45 × jornada/jornada_máx + 0,10 × última_jornada) ×
+  (0,60 + 0,65 × TSI_rival + 0,25 × max(TSI_rival − TSI_propio, 0)) × (1 + bonus)`, con bonus
+  de +0,12 en choques del top-8 y +0,10 entre equipos de la parte baja; se convierte en
+  percentil global 0–1. `big_stage_index` es la media ponderada por minutos de ese percentil
+  (0–100). `clutch_factor = 1 + 0,20 × clip(z, −1,5, 1,5) × minutos_grandes/(minutos_grandes +
+  300)`, donde `z` es la desviación intra-rol del cociente entre rendimiento en partidos de
+  importancia ≥ 0,70 y rendimiento base; sin muestra suficiente queda en 1,00.
+- **Límite de datos**: el eventing local 2025/26 cubre `ENG-PL`, `ENG-C`, `SPA-PD` y `SPA-SD`;
+  no incluye Champions League, Europa League ni eliminatorias continentales. El Big Stage
+  Index y el Clutch Factor aproximan la importancia con liga, jornada, clasificación y TSI del
+  rival, por lo que no pueden identificar una final continental real.
+- **Ajuste de recomendaciones y proyección**: `score_ajustado = similitud_base × (1 − 0,35 ×
+  |CAI_candidato − CAI_jugador|/100) × (1 + 0,06 × clip((CF − 1)/0,25, −1, 1)) × (1 + 0,05 ×
+  clip((BSI − 50)/50, −1, 1))`. La proyección usa el mismo CAI y los modificadores de Clutch y
+  Big Stage. Los pesos son una elección de diseño heurística y transparente, no aprendida; los
+  enlaces, posiciones y métricas de los cuatro modelos base no cambian.
 
 ## Comandos
 

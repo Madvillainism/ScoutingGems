@@ -30,10 +30,10 @@ const roles = (graphData.meta?.roles ??
           id="view-select"
           class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]"
         >
-          <option value="knn">Grafo k-NN (Similitud Coseno)</option>
-          <option value="umap">Proyección UMAP + Clustering</option>
-          <option value="graphsage">GraphSAGE (GNN auto-supervisado)</option>
-          <option value="lightgcn">LightGCN (Grafo bipartito)</option>
+          <option value="knn">Coseno · Métricas agregadas</option>
+          <option value="umap">Coseno · UMAP 10D</option>
+          <option value="graphsage">Coseno · GraphSAGE</option>
+          <option value="lightgcn">Coseno · LightGCN bipartito</option>
         </select>
       </div>
 
@@ -46,7 +46,7 @@ const roles = (graphData.meta?.roles ??
           class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95BFE5]"
         >
           <option value="role">Posición Nominal</option>
-          <option value="cluster">Sub-Rol Táctico (Clustering)</option>
+          <option value="cluster">Arquetipo (GMM puro por rol)</option>
         </select>
       </div>
 
@@ -191,7 +191,7 @@ const roles = (graphData.meta?.roles ??
 
 <script>
   import cytoscape from "cytoscape";
-  import { METRIC_LABELS } from "../lib/data";
+  import { ageFromDob, METRIC_LABELS } from "../lib/data";
   import {
     axesForRole,
     boundsForRole,
@@ -326,8 +326,11 @@ const roles = (graphData.meta?.roles ??
     return { x: x * 450, y: y * 450 };
   }
 
-  const clusterColor = (node: any) =>
-    rawData.meta?.cluster_colors?.[String(node.cluster_id)] ?? "#64748b";
+  const clusterColor = (node: any) => {
+    const id = node.archetype_id ?? node.cluster_id;
+    const arch = (rawData.meta?.archetypes ?? []).find((a: any) => a.id === id);
+    return arch?.color ?? rawData.meta?.cluster_colors?.[String(id)] ?? "#64748b";
+  };
 
   // Las aristas de los cuatro modelos viven solo en memoria. En el lienzo
   // existe únicamente el conjunto del modelo activo, así no se crean de entrada
@@ -739,10 +742,10 @@ const roles = (graphData.meta?.roles ??
   }
 
   const MODEL_LABELS: Record<string, string> = {
-    knn: "Coseno",
-    umap: "UMAP",
-    graphsage: "GraphSAGE",
-    lightgcn: "LightGCN",
+    knn: rawData.models?.cosine_baseline?.label ?? "Coseno · Métricas agregadas",
+    umap: rawData.models?.umap_clustering?.label ?? "Coseno · UMAP 10D",
+    graphsage: rawData.models?.graphsage?.label ?? "Coseno · GraphSAGE",
+    lightgcn: rawData.models?.lightgcn?.label ?? "Coseno · LightGCN bipartito",
   };
 
   function updateMetrics() {
@@ -838,6 +841,19 @@ const roles = (graphData.meta?.roles ??
     document.getElementById("p-neighbors")!.dataset.view = currentView;
   }
   updateViewLabels();
+
+  /** Misma capa aditiva que el inspector: la arista base no se modifica. */
+  function adjustedScoreFor(anchor: any, candidate: any, baseWeight: number): number {
+    const caiA = Number(anchor.context_adjusted_index ?? (anchor.context_adjusted_score ?? 0.5) * 100);
+    const caiB = Number(candidate.context_adjusted_index ?? (candidate.context_adjusted_score ?? 0.5) * 100);
+    const gap = Math.max(-1, Math.min(1, Math.abs(caiB - caiA) / 100));
+    const ctxMod = 1 - 0.35 * gap;
+    const cf = Number(candidate.clutch_factor ?? 1);
+    const clutchMod = 1 + 0.06 * Math.max(-1, Math.min(1, (cf - 1) / 0.25));
+    const bsi = candidate.big_stage_index == null ? 50 : Number(candidate.big_stage_index);
+    const stageMod = 1 + 0.05 * Math.max(-1, Math.min(1, (bsi - 50) / 50));
+    return Math.max(0, Math.min(1, baseWeight * ctxMod * clutchMod * stageMod));
+  }
 
   function clearSelection(animateRestore = true, refit = true) {
     cancelAutoFocus();
@@ -1045,10 +1061,13 @@ const roles = (graphData.meta?.roles ??
     focusEgonet(node, tokenForFocus);
 
     document.getElementById("p-name")!.textContent = d.name;
+    const age = ageFromDob(d.date_of_birth);
     document.getElementById("p-meta")!.textContent =
-      `${d.role ?? "?"} · ${d.position} · ${d.team}`;
+      `${d.role ?? "?"} · ${d.position} · ${d.team}` + (age != null ? ` · ${age} años` : "");
     const clusterEl = document.getElementById("p-cluster")!;
-    clusterEl.textContent = d.cluster_label ?? "";
+    clusterEl.textContent = d.archetype_label
+      ? `Arquetipo: ${d.archetype_label} · ${Math.round((d.archetype_confidence ?? 0) * 100)}%`
+      : d.cluster_label ?? "";
     clusterEl.classList.remove("hidden");
     const badge = document.getElementById("p-mins-badge")!;
     badge.textContent = `${d.minutes} min`;
@@ -1064,13 +1083,19 @@ const roles = (graphData.meta?.roles ??
       .map((edge: any) => {
         const other =
           edge.source().id() === node.id() ? edge.target() : edge.source();
-        return { nodeData: other.data(), weight: edge.data("weight") };
+        const weight = Number(edge.data("weight") ?? 0);
+        return {
+          nodeData: other.data(),
+          weight,
+          adjusted: adjustedScoreFor(d, other.data(), weight),
+        };
       })
       .filter((item: any) => {
         if (seenNeighbors.has(String(item.nodeData.id))) return false;
         seenNeighbors.add(String(item.nodeData.id));
         return true;
-      });
+      })
+      .sort((a: any, b: any) => b.adjusted - a.adjusted || b.weight - a.weight);
 
     const topCandidate =
       neighborsData.length > 0 ? neighborsData[0].nodeData : null;
@@ -1098,6 +1123,11 @@ const roles = (graphData.meta?.roles ??
     neighborsList.innerHTML = neighborsData
       .map((item: any, index: number) => {
         const pct = (item.weight * 100).toFixed(1);
+        const adjustedPct = (item.adjusted * 100).toFixed(1);
+        const cand = item.nodeData;
+        const cai = Number(cand.context_adjusted_index ?? (cand.context_adjusted_score ?? 0.5) * 100).toFixed(1);
+        const cf = Number(cand.clutch_factor ?? 1).toFixed(2);
+        const bsi = cand.big_stage_index == null ? "—" : Number(cand.big_stage_index).toFixed(1);
         const activeClass =
           index === 0
             ? "border-[#95BFE5]/70 bg-slate-950/70"
@@ -1105,13 +1135,19 @@ const roles = (graphData.meta?.roles ??
         return `
           <li
             data-neighbor-idx="${index}"
-            class="neighbor-item flex justify-between items-center px-2.5 py-1.5 rounded border ${activeClass} hover:border-cyan-400 transition cursor-pointer"
+            class="neighbor-item flex flex-col gap-0.5 px-2.5 py-1.5 rounded border ${activeClass} hover:border-cyan-400 transition cursor-pointer"
           >
-            <span class="truncate pr-2">
-              <strong class="text-slate-200">${item.nodeData.name}</strong>
-              <span class="text-slate-500 text-[11px]">(${item.nodeData.team})</span>
-            </span>
-            <span class="font-mono text-[#F77F00] font-semibold shrink-0">${pct}% <span class="text-[9px] text-slate-500">${{ knn: "cos", umap: "UMAP", graphsage: "SAGE", lightgcn: "LGC" }[currentView] ?? ""}</span></span>
+            <div class="flex justify-between items-center gap-2">
+              <span class="truncate">
+                <strong class="text-slate-200">${cand.name}</strong>
+                <span class="text-slate-500 text-[11px]">(${cand.team})</span>
+              </span>
+              <span class="font-mono text-[#F77F00] font-semibold shrink-0" title="Puntuación ajustada: similitud base × contexto × Clutch × Big Stage">${adjustedPct}% <span class="text-[9px] text-slate-500">aj.</span></span>
+            </div>
+            <div class="flex flex-wrap justify-between gap-x-2 text-[9px] font-mono text-slate-500">
+              <span title="Similitud base del modelo sin ajustar">Base ${pct}% (${ { knn: "cos", umap: "UMAP", graphsage: "SAGE", lightgcn: "LGC" }[currentView] ?? ""})</span>
+              <span>CAI ${cai} · CF ${cf} · BSI ${bsi}</span>
+            </div>
           </li>
         `;
       })
@@ -1154,10 +1190,12 @@ const roles = (graphData.meta?.roles ??
 
   function showTooltip(node: any) {
     node.addClass("labeled hovered");
+    const tooltipAge = ageFromDob(node.data("date_of_birth"));
+    const tooltipArchetype = node.data("archetype_label") ?? node.data("cluster_label") ?? "";
     tooltip.innerHTML =
       `<strong class="text-[#95BFE5]">${node.data("name")}</strong><br>` +
-      `<span class="text-slate-400">${node.data("role")} · ${String(node.data("cluster_label") ?? "").split(" · ").pop()}</span><br>` +
-      `<span class="text-slate-500">${node.data("team")}</span>`;
+      `<span class="text-slate-400">${node.data("role")} · ${String(tooltipArchetype).split(" · ").pop()}</span><br>` +
+      `<span class="text-slate-500">${node.data("team")}${tooltipAge != null ? ` · ${tooltipAge} años` : ""}</span>`;
     const p = node.renderedPosition();
     const bounds = cyContainer.getBoundingClientRect();
     tooltip.style.left = `${Math.max(4, Math.min(p.x + 16, bounds.width - 250))}px`;

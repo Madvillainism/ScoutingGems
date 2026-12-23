@@ -12,7 +12,7 @@
 </details>
 
 <script>
-  import { getModel, loadData, pct } from "../lib/data";
+  import { escapeHtml, getModel, loadData, pct } from "../lib/data";
   import { scoutingState } from "../lib/scoutingState";
   import type { ModelKey, ModelMetrics } from "../types/scouting";
 
@@ -22,19 +22,19 @@
   const MODELS: ReadonlyArray<{ key: ModelKey; description: string }> = [
     {
       key: "cosine_baseline",
-      description: "Similitud coseno directa entre vectores de características. Vecinos k-NN jugador a jugador.",
+      description: "Similitud coseno directa entre vectores de 10 métricas agregadas y 24 zonas espaciales. Vecinos k-NN jugador a jugador.",
     },
     {
       key: "umap_clustering",
-      description: "Proximidad en la proyección UMAP y partición KMeans. Vecinos Top-K en el espacio reducido.",
+      description: "Similitud coseno en el espacio latente UMAP de 10 dimensiones y partición KMeans intra-rol. Vecinos Top-K en el espacio reducido.",
     },
     {
       key: "graphsage",
-      description: "Embeddings de 32 dimensiones con dos capas SAGEConv y link prediction auto-supervisado desde el k-NN base.",
+      description: "Similitud coseno entre embeddings de 32 dimensiones con dos capas SAGEConv y link prediction auto-supervisado desde el k-NN base.",
     },
     {
       key: "lightgcn",
-      description: "Co-ocurrencia ponderada jugador y característica. Grafo bipartito de 10 métricas y 24 zonas, tres capas simétricas y BPR.",
+      description: "Similitud coseno entre embeddings derivados de la co-ocurrencia ponderada jugador-característica. Grafo bipartito de 10 métricas y 24 zonas, tres capas simétricas y BPR.",
     },
   ];
 
@@ -46,7 +46,7 @@
     {
       key: "purity_at_5",
       label: "purity@5",
-      description: "Coherencia de los cinco vecinos con cluster_id.",
+      description: "Coherencia de los cinco vecinos con cluster_id (segmentación GMM de referencia conservada).",
     },
     {
       key: "role_purity_at_5",
@@ -69,7 +69,8 @@
     const active = scoutingState.get("activeModel");
 
     const modelCards = MODELS.map((model) => {
-      const metrics = getModel(data, model.key).metrics;
+      const modelData = getModel(data, model.key);
+      const metrics = modelData.metrics;
       const isActive = model.key === active;
       const cardClass = isActive
         ? "border-[#95BFE5] bg-slate-900"
@@ -78,18 +79,23 @@
       const activeTag = isActive
         ? '<span class="text-[10px] text-[#95BFE5]">activo</span>'
         : "";
+      const subtitle = modelData.subtitle ?? "";
+      const metricsBasis = modelData.metrics_basis ?? "";
       return `
         <div class="rounded-lg border p-2.5 ${cardClass}">
           <div class="flex items-baseline justify-between gap-2">
-            <strong class="font-mono text-[11px] ${titleClass}">${model.key}</strong>
+            <strong class="text-[11px] ${titleClass}">${modelData.label}</strong>
             ${activeTag}
           </div>
+          ${subtitle ? `<p class="mt-0.5 font-mono text-[10px] text-slate-500">${subtitle}</p>` : ""}
           <p class="mt-1 text-slate-400">${model.description}</p>
           <p class="mt-1 font-mono text-[10px] text-slate-500">purity@5 ${pct(metrics.purity_at_5)}</p>
+          ${metricsBasis ? `<p class="mt-1 text-[10px] text-slate-500 italic">${metricsBasis}</p>` : ""}
         </div>`;
     }).join("");
 
-    const activeMetrics = getModel(data, active).metrics;
+    const activeModel = getModel(data, active);
+    const activeMetrics = activeModel.metrics;
     const metricCards = METRICS.map((metric) => `
       <div class="border border-slate-800 rounded-lg p-2.5">
         <div class="flex items-baseline justify-between gap-2">
@@ -105,9 +111,36 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${modelCards}</div>
       </div>
       <div>
-        <p class="mb-2 font-semibold text-slate-400">Métricas de ${active}</p>
+        <p class="mb-2 font-semibold text-slate-400">Métricas de ${activeModel.label}</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${metricCards}</div>
-      </div>`;
+      </div>
+      <div>
+        <p class="mb-2 font-semibold text-slate-400">Capas aditivas de contexto, Clutch y escenario</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="border border-slate-800 rounded-lg p-2.5">
+            <strong class="text-[11px] text-[#F77F00]">${escapeHtml(data.meta.context_method?.title ?? "Context Adjusted Index (CAI)")}</strong>
+            <p class="mt-1 text-slate-400">${escapeHtml(data.meta.context_method?.interpretation ?? "Rendimiento del rol ajustado por edad, valor de mercado, nivel de liga y fuerza del equipo.")}</p>
+            <p class="mt-1 font-mono text-[10px] text-slate-500">${escapeHtml(data.meta.context_method?.formula ?? "100 × metric_fit × edad × valor × liga × equipo")}</p>
+          </div>
+          <div class="border border-slate-800 rounded-lg p-2.5">
+            <strong class="text-[11px] text-[#95BFE5]">Clutch Factor</strong>
+            <p class="mt-1 text-slate-400">${escapeHtml(data.meta.clutch_method?.clutch_factor ?? "Rendimiento en partidos de alta importancia frente a la base del jugador (0,75–1,25; neutro 1,00).")}</p>
+            <p class="mt-1 font-mono text-[10px] text-slate-500">${escapeHtml(data.meta.model_adjustment?.recommendation_formula ?? "")}</p>
+          </div>
+          <div class="border border-slate-800 rounded-lg p-2.5">
+            <strong class="text-[11px] text-[#95BFE5]">Big Stage Index</strong>
+            <p class="mt-1 text-slate-400">${escapeHtml(data.meta.clutch_method?.big_stage_index ?? "Exposición ponderada (0–100) a partidos de alta importancia por liga, jornada, clasificación y TSI del rival.")}</p>
+            <p class="mt-1 text-[10px] text-slate-500">${escapeHtml(data.meta.clutch_method?.limitations?.[0] ?? "El eventing local no incluye competiciones continentales.")}</p>
+          </div>
+        </div>
+      </div>
+      <p class="text-[10px] text-slate-500">
+        Los cuatro modelos comparten el mismo espacio de entrada (10 métricas /90 + 24 zonas) y
+        devuelven similitud coseno. Las estadísticas ampliadas, la edad, los estilos, el CAI, el
+        Clutch Factor y el Big Stage Index son capas aditivas: no alteran los enlaces ni las
+        posiciones de los modelos base; el CAI, el Clutch y el escenario se aplican de forma
+        explícita al reordenar recomendaciones y calcular la proyección.
+      </p>`;
   }
 
   scoutingState.subscribe("change", render);

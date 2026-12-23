@@ -1,15 +1,17 @@
 ---
 import graphData from "../data/scouting_graph_data.json";
-import { METRIC_KEYS, METRIC_LABELS } from "../lib/data";
+import { AGE_FILTERS } from "../lib/data";
 
 const nodes = graphData.nodes as any[];
-const roles = (graphData.meta?.roles ??
-  [...new Set(nodes.map((n) => n.role).filter(Boolean))]) as string[];
-// Columnas de métricas reales (claves 2025/26), no las antiguas de meta.axes.
-const metricColumns = METRIC_KEYS.map((key) => ({
-  key: String(key),
-  label: METRIC_LABELS[key as keyof typeof METRIC_LABELS] ?? String(key),
-}));
+const meta = (graphData.meta ?? {}) as any;
+const roles = (meta.roles ?? [...new Set(nodes.map((n) => n.role).filter(Boolean))]) as string[];
+const archetypes = (meta.archetypes ?? []) as Array<{ id: number; role: string; label: string; size: number }>;
+const displayOrder = (meta.display_stat_order ?? []) as string[];
+const displayGlossary = (meta.display_stat_glossary ?? {}) as Record<
+  string,
+  { label: string; unit: string; category: string }
+>;
+const displayCategories = [...new Set(displayOrder.map((key) => displayGlossary[key]?.category).filter(Boolean))];
 ---
 
 <section class="w-full max-w-7xl mx-auto p-4 md:p-6 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl">
@@ -20,7 +22,8 @@ const metricColumns = METRIC_KEYS.map((key) => ({
       </span>
       <h2 class="text-2xl font-bold text-white mt-1">Jugadores del grafo</h2>
       <p class="text-sm text-slate-400">
-        {nodes.length} jugadores · {roles.length} macro-roles. Clic en una columna para ordenar.
+        {nodes.length} jugadores · {roles.length} macro-roles · edad dinámica desde la fecha de nacimiento ·
+        CAI, Clutch Factor y Big Stage Index como capas aditivas. Clic en una columna para ordenar.
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-3">
@@ -37,6 +40,29 @@ const metricColumns = METRIC_KEYS.map((key) => ({
       >
         <option value="ALL">Todas las posiciones</option>
       </select>
+      <select
+        id="table-archetype-filter"
+        class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]"
+      >
+        <option value="ALL">Todos los arquetipos</option>
+        {archetypes.map((item) => <option value={String(item.id)}>{item.role} · {item.label}</option>)}
+      </select>
+      <select
+        id="table-age-filter"
+        class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]"
+      >
+        {AGE_FILTERS.map((item) => <option value={item.value}>{item.label}</option>)}
+      </select>
+      <select
+        id="table-stats-mode"
+        class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-[#95BFE5]"
+      >
+        <option value="model">Métricas del modelo (10)</option>
+        <option value="all">Todas las estadísticas ampliadas ({displayOrder.length})</option>
+        {displayCategories.map((category) => (
+          <option value={category}>Estadísticas: {category}</option>
+        ))}
+      </select>
       <input
         id="table-search"
         type="search"
@@ -48,17 +74,9 @@ const metricColumns = METRIC_KEYS.map((key) => ({
 
   <div class="mt-4 overflow-x-auto">
     <table class="w-full text-sm text-left">
-      <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
-        <tr>
+      <thead id="table-head" class="text-xs uppercase text-slate-400 border-b border-slate-800">
+        <tr id="table-head-row">
           <th class="px-3 py-2 cursor-pointer select-none" data-sort="name">Jugador</th>
-          <th class="px-3 py-2 cursor-pointer select-none" data-sort="team">Equipo</th>
-          <th class="px-3 py-2 cursor-pointer select-none" data-sort="role">Macro-rol</th>
-          <th class="px-3 py-2 cursor-pointer select-none" data-sort="cluster_label">Sub-rol táctico</th>
-          <th class="px-3 py-2 cursor-pointer select-none" data-sort="position">Posición</th>
-          <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort="minutes">Min</th>
-          {metricColumns.map((column) => (
-            <th class="px-3 py-2 cursor-pointer select-none text-right" data-sort={column.key}>{column.label}</th>
-          ))}
         </tr>
       </thead>
       <tbody id="table-body" class="divide-y divide-slate-800"></tbody>
@@ -87,24 +105,45 @@ const metricColumns = METRIC_KEYS.map((key) => ({
 </section>
 
 <script>
-  import { METRIC_KEYS, METRIC_LABELS } from "../lib/data";
+  import {
+    ageFromDob,
+    archetypeLabelFor,
+    escapeHtml,
+    formatDisplayValue,
+    matchesAgeFilter,
+    METRIC_KEYS,
+    METRIC_LABELS,
+  } from "../lib/data";
 
   const rawData = JSON.parse(
     document.getElementById("scouting-data")!.textContent!,
   );
-  const nodes = rawData.nodes;
+  const nodes = rawData.nodes as any[];
+  const meta = rawData.meta ?? {};
   const metricColumns = METRIC_KEYS.map((key) => ({
     key: String(key),
     label: METRIC_LABELS[key as keyof typeof METRIC_LABELS] ?? String(key),
   }));
-  const clusterColorFor = (n: any) =>
-    rawData.meta?.cluster_colors?.[String(n.cluster_id)] ?? "#64748b";
+  const displayOrder = (meta.display_stat_order ?? []) as string[];
+  const glossary = (meta.display_stat_glossary ?? {}) as Record<
+    string,
+    { label: string; unit: string; category: string }
+  >;
+  const archetypeBadgeColor = (n: any) =>
+    (meta.archetypes ?? []).find((a: any) => a.id === n.archetype_id)?.color ??
+    meta.cluster_colors?.[String(n.archetype_id ?? n.cluster_id)] ??
+    "#64748b";
 
+  const thead = document.getElementById("table-head")!;
+  const headRow = document.getElementById("table-head-row")!;
   const tbody = document.getElementById("table-body")!;
   const countEl = document.getElementById("table-count")!;
   const searchInput = document.getElementById("table-search") as HTMLInputElement;
   const roleFilter = document.getElementById("table-role-filter") as HTMLSelectElement;
   const posFilter = document.getElementById("table-pos-filter") as HTMLSelectElement;
+  const archetypeFilter = document.getElementById("table-archetype-filter") as HTMLSelectElement;
+  const ageFilter = document.getElementById("table-age-filter") as HTMLSelectElement;
+  const statsMode = document.getElementById("table-stats-mode") as HTMLSelectElement;
 
   const PAGE_SIZE = 20;
   let page = 1;
@@ -114,6 +153,48 @@ const metricColumns = METRIC_KEYS.map((key) => ({
   const prevBtn = document.getElementById("table-prev") as HTMLButtonElement;
   const nextBtn = document.getElementById("table-next") as HTMLButtonElement;
   const pageEl = document.getElementById("table-page")!;
+
+  interface Column {
+    key: string;
+    label: string;
+    align?: "right";
+    kind: "model" | "display";
+    statKey?: string;
+  }
+
+  const BASE_COLUMNS: Array<{ key: string; label: string; align?: "right" }> = [
+    { key: "name", label: "Jugador" },
+    { key: "team", label: "Equipo" },
+    { key: "role", label: "Macro-rol" },
+    { key: "archetype", label: "Arquetipo" },
+    { key: "position", label: "Posición" },
+    { key: "age", label: "Edad", align: "right" },
+    { key: "minutes", label: "Min", align: "right" },
+    { key: "context_adjusted_index", label: "CAI", align: "right" },
+    { key: "clutch_factor", label: "Clutch", align: "right" },
+    { key: "big_stage_index", label: "BSI", align: "right" },
+  ];
+
+  function columnsForMode(mode: string): Column[] {
+    if (mode === "model") {
+      return metricColumns.map((col) => ({
+        key: col.key,
+        label: col.label,
+        align: "right",
+        kind: "model",
+      }));
+    }
+    const keys = mode === "all"
+      ? displayOrder
+      : displayOrder.filter((key) => glossary[key]?.category === mode);
+    return keys.map((key) => ({
+      key: `display_stats.${key}`,
+      label: glossary[key]?.label ?? key,
+      align: "right",
+      kind: "display",
+      statKey: key,
+    }));
+  }
 
   function updatePositions() {
     const role = roleFilter.value;
@@ -125,28 +206,67 @@ const metricColumns = METRIC_KEYS.map((key) => ({
     )].sort();
     posFilter.innerHTML =
       '<option value="ALL">Todas las posiciones</option>' +
-      positions.map((p) => `<option value="${p}">${p}</option>`).join("");
+      positions.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
     if (!positions.includes(posFilter.value)) posFilter.value = "ALL";
   }
 
+  function cellHtml(n: any, column: Column): string {
+    if (column.kind === "display") {
+      const value = n.display_stats?.[column.statKey!];
+      const unit = glossary[column.statKey!]?.unit ?? "";
+      return `<td class="px-3 py-2 text-right font-mono">${escapeHtml(formatDisplayValue(value, unit))}</td>`;
+    }
+    return `<td class="px-3 py-2 text-right font-mono">${escapeHtml(n[column.key] ?? "—")}</td>`;
+  }
+
+  function sortValue(n: any, key: string, now: Date): string | number {
+    if (key === "age") return ageFromDob(n.date_of_birth, now) ?? -1;
+    if (key === "archetype") return archetypeLabelFor(n);
+    if (key.startsWith("display_stats.")) {
+      const value = n.display_stats?.[key.slice("display_stats.".length)];
+      return typeof value === "number" ? value : -Infinity;
+    }
+    const value = n[key];
+    return typeof value === "number" ? value : String(value ?? "");
+  }
+
   function render() {
+    const now = new Date();
     const q = searchInput.value.toLowerCase().trim();
     const role = roleFilter.value;
     const pos = posFilter.value;
+    const archetype = archetypeFilter.value;
+    const age = ageFilter.value;
+    const mode = statsMode.value;
+    const metricCols = columnsForMode(mode);
     const filtered = nodes.filter((n: any) => {
       const matchRole = role === "ALL" || n.role === role;
       const matchPos = pos === "ALL" || n.position === pos;
+      const matchArchetype = archetype === "ALL" || String(n.archetype_id ?? "") === archetype;
+      const matchAge = matchesAgeFilter(n.date_of_birth, age, now);
       const matchQ = !q || n.name.toLowerCase().includes(q) || n.team.toLowerCase().includes(q);
-      return matchRole && matchPos && matchQ;
+      return matchRole && matchPos && matchArchetype && matchAge && matchQ;
     });
     const sorted = [...filtered].sort((a: any, b: any) => {
-      const va = a[sortKey] ?? "";
-      const vb = b[sortKey] ?? "";
+      const va = sortValue(a, sortKey, now);
+      const vb = sortValue(b, sortKey, now);
       if (typeof va === "string" || typeof vb === "string") {
         return String(va).localeCompare(String(vb)) * sortDir;
       }
       return (va - vb) * sortDir;
     });
+
+    const allColumns = [
+      ...BASE_COLUMNS.map((col) => ({ ...col, kind: "base" as const })),
+      ...metricCols,
+    ];
+    headRow.innerHTML = allColumns
+      .map((col) => {
+        const arrow = sortKey === col.key ? (sortDir > 0 ? " ↑" : " ↓") : "";
+        const align = col.align === "right" ? " text-right" : "";
+        return `<th class="px-3 py-2 cursor-pointer select-none whitespace-nowrap${align}" data-sort="${escapeHtml(col.key)}">${escapeHtml(col.label)}${arrow}</th>`;
+      })
+      .join("");
 
     const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
     page = Math.min(Math.max(1, page), totalPages);
@@ -154,41 +274,52 @@ const metricColumns = METRIC_KEYS.map((key) => ({
     const visible = sorted.slice(start, start + PAGE_SIZE);
 
     tbody.innerHTML = visible
-      .map(
-        (n: any) => `
+      .map((n: any) => {
+        const ageValue = ageFromDob(n.date_of_birth, now);
+        const archetypeLabel = escapeHtml(archetypeLabelFor(n));
+        const ageCell = ageValue == null
+          ? '<span class="text-slate-500" title="Sin fecha de nacimiento">—</span>'
+          : `<span title="Nacimiento: ${escapeHtml(n.date_of_birth ?? "")}">${ageValue}</span>`;
+        return `
         <tr class="hover:bg-slate-900/60">
-          <td class="px-3 py-2 font-medium text-slate-200">${n.name}</td>
-          <td class="px-3 py-2 text-slate-400">${n.team}</td>
-          <td class="px-3 py-2 text-slate-300">${n.role ?? "-"}</td>
+          <td class="px-3 py-2 font-medium text-slate-200 whitespace-nowrap">${escapeHtml(n.name)}</td>
+          <td class="px-3 py-2 text-slate-400 whitespace-nowrap">${escapeHtml(n.team)}</td>
+          <td class="px-3 py-2 text-slate-300 whitespace-nowrap">${escapeHtml(n.role ?? "-")}</td>
           <td class="px-3 py-2 max-w-[240px] truncate">
-            <span class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-slate-700 bg-slate-900" title="${n.cluster_label ?? ""}">
-              <i class="w-2 h-2 rounded-full shrink-0" style="background-color:${clusterColorFor(n)}"></i>
-              <span class="truncate">${String(n.cluster_label ?? "-").split(" · ").pop()}</span>
+            <span class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-slate-700 bg-slate-900" title="${escapeHtml(n.archetype_label ?? n.cluster_label ?? "")}">
+              <i class="w-2 h-2 rounded-full shrink-0" style="background-color:${archetypeBadgeColor(n)}"></i>
+              <span class="truncate">${archetypeLabel}</span>
             </span>
           </td>
-          <td class="px-3 py-2 text-slate-400">${n.position}</td>
+          <td class="px-3 py-2 text-slate-400 whitespace-nowrap">${escapeHtml(n.position)}</td>
+          <td class="px-3 py-2 text-right font-mono">${ageCell}</td>
           <td class="px-3 py-2 text-right font-mono">${n.minutes}</td>
-          ${metricColumns.map((col) => `<td class="px-3 py-2 text-right font-mono">${n[col.key] ?? "—"}</td>`).join("")}
-        </tr>`
-      )
+          <td class="px-3 py-2 text-right font-mono text-[#F77F00]" title="Context Adjusted Index (0–100): rendimiento del rol ajustado por edad, valor de mercado, liga y equipo">${typeof n.context_adjusted_index === "number" ? n.context_adjusted_index.toFixed(1) : "—"}</td>
+          <td class="px-3 py-2 text-right font-mono" title="Clutch Factor (neutro 1,00): rendimiento en partidos de alta importancia frente a su base">${typeof n.clutch_factor === "number" ? n.clutch_factor.toFixed(2) : "—"}</td>
+          <td class="px-3 py-2 text-right font-mono" title="Big Stage Index (0–100): exposición ponderada a partidos de alta importancia">${typeof n.big_stage_index === "number" ? n.big_stage_index.toFixed(1) : "—"}</td>
+          ${metricCols.map((col) => cellHtml(n, col)).join("")}
+        </tr>`;
+      })
       .join("");
-    countEl.textContent = `Mostrando ${start + 1}–${start + visible.length} de ${sorted.length} jugadores (de ${nodes.length} en el dataset).`;
+    countEl.textContent =
+      `Mostrando ${sorted.length ? start + 1 : 0}–${start + visible.length} de ${sorted.length} jugadores ` +
+      `(de ${nodes.length} en el dataset). Columnas: ${allColumns.length}.`;
     pageEl.textContent = `Página ${page} de ${totalPages}`;
     prevBtn.disabled = page === 1;
     nextBtn.disabled = page === totalPages;
   }
 
-  document.querySelectorAll("th[data-sort]").forEach((th) => {
-    th.addEventListener("click", () => {
-      const key = (th as HTMLElement).dataset.sort!;
-      if (sortKey === key) sortDir = -sortDir;
-      else {
-        sortKey = key;
-        sortDir = 1;
-      }
-      page = 1;
-      render();
-    });
+  thead.addEventListener("click", (event) => {
+    const th = (event.target as HTMLElement).closest<HTMLElement>("th[data-sort]");
+    if (!th) return;
+    const key = th.dataset.sort!;
+    if (sortKey === key) sortDir = -sortDir;
+    else {
+      sortKey = key;
+      sortDir = 1;
+    }
+    page = 1;
+    render();
   });
 
   prevBtn.addEventListener("click", () => { if (page > 1) { page--; render(); } });
@@ -197,6 +328,14 @@ const metricColumns = METRIC_KEYS.map((key) => ({
   searchInput.addEventListener("input", () => { page = 1; render(); });
   roleFilter.addEventListener("change", () => { page = 1; updatePositions(); render(); });
   posFilter.addEventListener("change", () => { page = 1; render(); });
+  archetypeFilter.addEventListener("change", () => { page = 1; render(); });
+  ageFilter.addEventListener("change", () => { page = 1; render(); });
+  statsMode.addEventListener("change", () => {
+    page = 1;
+    sortKey = "name";
+    sortDir = 1;
+    render();
+  });
   updatePositions();
   render();
 </script>

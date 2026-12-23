@@ -1,0 +1,182 @@
+---
+import graphData from "../data/scouting_graph_data.json";
+const roles = (graphData.meta?.roles ?? []) as string[];
+---
+
+<details class="group mt-5 border-t border-slate-800 pt-4">
+  <summary class="cursor-pointer text-xs uppercase tracking-wider text-slate-400 font-semibold list-none flex items-center justify-between">
+    Constructor de arquetipo personalizado
+    <span class="text-slate-500 group-open:rotate-180 transition-transform">▾</span>
+  </summary>
+  <div class="mt-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+    <p class="text-[11px] text-slate-400">
+      Ajusta los ejes del macro-rol para definir un perfil objetivo. La afinidad se calcula con las
+      6 métricas /90 normalizadas del rol (distancia euclídea media) y no modifica los modelos del grafo.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-4 mt-3">
+      <div class="space-y-2">
+        <label for="builder-role" class="text-[11px] text-slate-400">Macro-rol del arquetipo</label>
+        <select id="builder-role" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+          {roles.map((role) => <option value={role}>{role}</option>)}
+        </select>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button
+            id="builder-search"
+            type="button"
+            class="bg-[#670E36] hover:bg-[#7a1a42] text-white text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+          >
+            Buscar perfiles similares
+          </button>
+          <button
+            id="builder-reset"
+            type="button"
+            class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+          >
+            Restablecer
+          </button>
+        </div>
+        <div class="pt-1">
+          <p class="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5">Perfiles más afines</p>
+          <div id="builder-results" class="space-y-1.5"></div>
+        </div>
+      </div>
+      <div id="builder-axes" class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5"></div>
+    </div>
+  </div>
+</details>
+
+<script>
+  import {
+    archetypeLabelFor,
+    escapeHtml,
+    loadData,
+    METRIC_LABELS,
+    normalizeLiveMetric,
+    ROLE_AXES_LIVE,
+  } from "../lib/data";
+  import { scoutingState } from "../lib/scoutingState";
+
+  const data = loadData();
+  const roles = data.meta.roles;
+  const roleSelect = document.getElementById("builder-role") as HTMLSelectElement;
+  const axesEl = document.getElementById("builder-axes")!;
+  const resultsEl = document.getElementById("builder-results")!;
+  const searchBtn = document.getElementById("builder-search") as HTMLButtonElement;
+  const resetBtn = document.getElementById("builder-reset") as HTMLButtonElement;
+
+  const initialRole = scoutingState.get("roleFilter");
+  if (initialRole !== "ALL" && roles.includes(initialRole)) roleSelect.value = initialRole;
+  let targetValues: Record<string, number> = {};
+  let currentRole = roleSelect.value;
+
+  function axesFor(role: string): string[] {
+    return ROLE_AXES_LIVE[role]?.length ? ROLE_AXES_LIVE[role] : [];
+  }
+
+  function renderSliderRow(key: string): string {
+    const label = escapeHtml(METRIC_LABELS[key] ?? key);
+    const value = targetValues[key] ?? 50;
+    return `
+      <div>
+        <div class="flex justify-between items-baseline text-[11px]">
+          <label class="text-slate-300" for="builder-axis-${key}">${label}</label>
+          <span class="font-mono text-[#95BFE5]" data-axis-value="${key}">${value}</span>
+        </div>
+        <input
+          id="builder-axis-${key}"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          value="${value}"
+          data-builder-axis="${key}"
+          class="w-full mt-1 accent-[#F77F00] cursor-pointer"
+        />
+      </div>`;
+  }
+
+  function renderAxes() {
+    currentRole = roleSelect.value;
+    const axes = axesFor(currentRole);
+    axesEl.innerHTML = axes.map(renderSliderRow).join("") ||
+      '<p class="text-xs italic text-slate-500">Sin ejes configurados para este rol.</p>';
+    axesEl.querySelectorAll<HTMLInputElement>("[data-builder-axis]").forEach((input) => {
+      input.addEventListener("input", () => {
+        const key = input.dataset.builderAxis!;
+        targetValues[key] = Number(input.value);
+        const valueEl = axesEl.querySelector<HTMLElement>(`[data-axis-value="${key}"]`);
+        if (valueEl) valueEl.textContent = input.value;
+        renderResults();
+      });
+    });
+  }
+
+  function renderResults() {
+    const axes = axesFor(currentRole);
+    if (!axes.length) {
+      resultsEl.innerHTML = '<p class="text-[11px] italic text-slate-500">Sin resultados.</p>';
+      return;
+    }
+    const target = axes.map((key) => (targetValues[key] ?? 50) / 100);
+    type LiveMetricKey = Parameters<typeof normalizeLiveMetric>[2];
+    const ranked = data.nodes
+      .filter((node) => node.role === currentRole)
+      .map((node) => {
+        const vector = axes.map((key) =>
+          normalizeLiveMetric(data, node, key as LiveMetricKey, "raw"),
+        );
+        const rmse = Math.sqrt(
+          vector.reduce((sum, value, i) => sum + (value - target[i]) ** 2, 0) / axes.length,
+        );
+        return { node, affinity: Math.max(0, Math.min(1, 1 - rmse)) };
+      })
+      .sort((a, b) => b.affinity - a.affinity)
+      .slice(0, 5);
+
+    resultsEl.innerHTML = ranked
+      .map(
+        ({ node, affinity }) => `
+        <button
+          type="button"
+          data-builder-player="${node.id}"
+          class="w-full text-left rounded-lg border border-slate-800 bg-slate-950/70 hover:border-[#95BFE5] px-2.5 py-1.5 transition cursor-pointer"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-medium text-slate-200 truncate">${escapeHtml(node.name)}</span>
+            <span class="font-mono text-[10px] text-[#F77F00] shrink-0">${(affinity * 100).toFixed(0)}%</span>
+          </div>
+          <div class="text-[10px] text-slate-500 truncate">
+            ${escapeHtml(node.team)} · ${escapeHtml(archetypeLabelFor(node))}
+          </div>
+        </button>`,
+      )
+      .join("");
+    resultsEl.querySelectorAll<HTMLButtonElement>("[data-builder-player]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const id = Number(button.dataset.builderPlayer);
+        scoutingState.patch({ selectedPlayerId: id, comparePlayerId: null });
+      });
+    });
+  }
+
+  function resetTargets() {
+    targetValues = {};
+    const axes = axesFor(roleSelect.value);
+    axes.forEach((key) => {
+      targetValues[key] = 50;
+    });
+    renderAxes();
+    renderResults();
+  }
+
+  roleSelect.addEventListener("change", () => {
+    targetValues = {};
+    renderAxes();
+    renderResults();
+  });
+  searchBtn.addEventListener("click", renderResults);
+  resetBtn.addEventListener("click", resetTargets);
+
+  renderAxes();
+  renderResults();
+</script>

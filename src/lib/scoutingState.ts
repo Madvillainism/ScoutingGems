@@ -6,6 +6,9 @@ export interface ScoutingState {
   comparePlayerId: number | null;
   leagueFilter: "ALL" | string;
   roleFilter: "ALL" | string;
+  ageFilter: "ALL" | string;
+  archetypeFilter: "ALL" | string;
+  styleFilter: "ALL" | string;
   contextMode: "raw" | "team_adjusted";
   highlightHybridsOnly: boolean;
   searchQuery: string;
@@ -26,6 +29,9 @@ const INITIAL: ScoutingState = {
   comparePlayerId: null,
   leagueFilter: "ALL",
   roleFilter: "ALL",
+  ageFilter: "ALL",
+  archetypeFilter: "ALL",
+  styleFilter: "ALL",
   contextMode: "raw",
   highlightHybridsOnly: false,
   searchQuery: "",

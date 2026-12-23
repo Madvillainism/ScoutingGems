@@ -31,6 +31,35 @@ import ModelLegendTab from "./ModelLegendTab.astro";
     <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-[#38BDF8]"></i><span id="radar-legend-p2"></span></span>
   </div>
 
+  <div id="inspector-stats" class="mt-3 bg-slate-900/60 rounded-xl border border-slate-800 p-3">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+        Estadísticas ampliadas 2025/26
+      </h3>
+      <span id="inspector-stats-meta" class="text-[10px] text-slate-500"></span>
+    </div>
+    <div id="inspector-stats-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2 mt-3"></div>
+    <div class="flex items-center justify-between gap-2 mt-3">
+      <span id="inspector-stats-page" class="text-[11px] text-slate-500 font-mono"></span>
+      <div class="flex gap-2">
+        <button
+          id="stats-prev"
+          type="button"
+          class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+        >
+          ← Anterior
+        </button>
+        <button
+          id="stats-next"
+          type="button"
+          class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+        >
+          Siguiente →
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="flex flex-wrap items-center gap-2 mt-5">
     <button type="button" data-layer="origin" class="spatial-tab px-3 py-1.5 rounded-lg text-xs bg-[#670E36] text-white">Origen de Acción</button>
     <button type="button" data-layer="target" class="spatial-tab px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300">Destino / Progresión</button>
@@ -41,6 +70,32 @@ import ModelLegendTab from "./ModelLegendTab.astro";
   <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-800 pt-3 text-[11px] text-slate-400">
     <span>Eje X: <strong class="text-slate-300">DEF → MED → ATA</strong></span>
     <span>Eje Y: <strong class="text-slate-300">IZQ · CENT · DER</strong></span>
+  </div>
+
+  <div id="inspector-progression" class="hidden mt-6 bg-slate-900/60 rounded-xl border border-slate-800 p-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+          Curva de progresión a 3 años
+        </h3>
+        <p id="progression-summary" class="text-[11px] text-slate-400 mt-1"></p>
+      </div>
+      <span id="progression-reliability" class="text-[10px] px-2 py-1 rounded-full bg-slate-800 text-slate-300"></span>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-4 mt-3">
+      <div class="bg-slate-950/60 rounded-lg border border-slate-800 p-2">
+        <svg id="progression-svg" viewBox="0 0 560 230" class="w-full h-auto" role="img" aria-label="Curva de progresión a 3 años"></svg>
+      </div>
+      <div class="space-y-2">
+        <div id="progression-table" class="text-[11px]"></div>
+        <div id="progression-basis" class="grid grid-cols-2 gap-1.5 text-[10px]"></div>
+      </div>
+    </div>
+    <p id="progression-caveat" class="mt-3 text-[10px] text-slate-500 leading-relaxed"></p>
+    <details class="mt-2 text-[10px] text-slate-500">
+      <summary class="cursor-pointer text-slate-400">Metodología y supuestos</summary>
+      <div id="progression-method" class="mt-2 space-y-1"></div>
+    </details>
   </div>
 
   <div class="mt-6">
@@ -58,17 +113,31 @@ import ModelLegendTab from "./ModelLegendTab.astro";
 
 <script>
   import {
+    adjustedRecommendations,
+    archetypeColorFor,
+    archetypeLabelFor,
     axesForLiveRole,
+    bigStageIndexFor,
+    clutchFactorFor,
+    contextComparison,
+    contextFactorsFor,
+    contextIndexFor,
+    escapeHtml,
+    formatAge,
+    formatDob,
+    formatDisplayValue,
+    formatMarketValue,
     getPlayer,
     isCategoryJump,
     isCrossLeague,
     leagueName,
     loadData,
     METRIC_LABELS,
-    neighborsOf,
     normalizeLiveMetric,
     pct,
+    playerAge,
   } from "../lib/data";
+  import { projectProgression } from "../lib/progression";
   import { scoutingState } from "../lib/scoutingState";
   import type { PlayerNode } from "../types/scouting";
 
@@ -84,8 +153,37 @@ import ModelLegendTab from "./ModelLegendTab.astro";
   const radarLegend = document.getElementById("radar-legend")!;
   const legendP1 = document.getElementById("radar-legend-p1")!;
   const legendP2 = document.getElementById("radar-legend-p2")!;
+  const statsMetaEl = document.getElementById("inspector-stats-meta")!;
+  const statsGridEl = document.getElementById("inspector-stats-grid")!;
+  const statsPageEl = document.getElementById("inspector-stats-page")!;
+  const statsPrev = document.getElementById("stats-prev") as HTMLButtonElement;
+  const statsNext = document.getElementById("stats-next") as HTMLButtonElement;
+  const progressionPanel = document.getElementById("inspector-progression")!;
+  const progressionSummaryEl = document.getElementById("progression-summary")!;
+  const progressionReliabilityEl = document.getElementById("progression-reliability")!;
+  const progressionSvg = document.getElementById("progression-svg")!;
+  const progressionTableEl = document.getElementById("progression-table")!;
+  const progressionBasisEl = document.getElementById("progression-basis")!;
+  const progressionCaveatEl = document.getElementById("progression-caveat")!;
+  const progressionMethodEl = document.getElementById("progression-method")!;
+
+  const STATS_PAGE_SIZE = 10;
+  let statsPage = 0;
+  let currentPlayer: PlayerNode | undefined;
+  let currentCompare: PlayerNode | undefined;
+  let statsPlayerId: number | null = null;
 
   clearCompare.addEventListener("click", () => scoutingState.set("comparePlayerId", null));
+  statsPrev.addEventListener("click", () => {
+    if (statsPage > 0) {
+      statsPage--;
+      renderStats();
+    }
+  });
+  statsNext.addEventListener("click", () => {
+    statsPage++;
+    renderStats();
+  });
 
   function contextCard(p: PlayerNode, compare: boolean): string {
     const ctx = data.meta.team_context[p.team];
@@ -93,15 +191,56 @@ import ModelLegendTab from "./ModelLegendTab.astro";
     const tsi = p.team_strength_index ?? ctx?.team_strength_index ?? 0.5;
     const mix = p.archetype_mix ?? [];
     const accent = compare ? "border-[#38BDF8]/60" : "border-slate-800";
+    const age = playerAge(p);
+    const dob = formatDob(p.date_of_birth);
+    const sourceText =
+      p.age_source === "wikidata+transfermarkt"
+        ? "Wikidata + Transfermarkt"
+        : p.age_source === "transfermarkt"
+          ? "Transfermarkt"
+          : p.age_source === "wikidata"
+            ? "Wikidata"
+            : "Sin fuente";
+    const ageBadge =
+      age != null
+        ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-[#95BFE5]/15 text-[#95BFE5]" title="Nacimiento: ${escapeHtml(dob)} · Fuente: ${escapeHtml(sourceText)} · Confianza: ${escapeHtml(p.age_confidence ?? "")}">${age} años</span>`
+        : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-500">Edad no disponible</span>';
+    const styleData = data.meta.team_styles?.[p.team];
+    const styleLabel = escapeHtml(p.team_style_label ?? styleData?.label ?? "No disponible");
+    const traits = (p.team_style_traits ?? styleData?.traits ?? []).map(escapeHtml);
+    const styleFit = p.style_fit ?? 0;
+    const archetypeLabel = escapeHtml(archetypeLabelFor(p));
+    const archetypeConfidence = p.archetype_confidence ?? mix[0]?.prob ?? 0;
+    const market = p.market_value;
+    const headerName = escapeHtml(p.name);
+    const cai = contextIndexFor(p);
+    const ctxFactors = contextFactorsFor(p);
+    const clutch = clutchFactorFor(p);
+    const bsi = bigStageIndexFor(p, 50);
+    const clutchDetail = p.clutch_components;
+    const bigMinutes = clutchDetail?.big_minutes ?? 0;
+    const bigMatches = clutchDetail?.big_matches ?? 0;
+    const stageNote =
+      bigMinutes > 0
+        ? `${Math.round(bigMinutes)}' en ${bigMatches} partido${bigMatches === 1 ? "" : "s"} de alta importancia`
+        : "Sin muestra de partidos de alta importancia · neutro";
+    const clutchColor =
+      clutch >= 1.03 ? "text-emerald-300" : clutch <= 0.97 ? "text-rose-300" : "text-slate-200";
+    const bsiColor = bsi >= 65 ? "text-emerald-300" : bsi <= 35 ? "text-rose-300" : "text-slate-200";
     return `
       <div class="bg-slate-900/70 rounded-xl border ${accent} p-4">
         <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="text-sm font-semibold ${compare ? "text-[#38BDF8]" : ""}">${p.name}${compare ? " · comparado" : ""}</div>
-            <div class="text-[11px] text-slate-400">${league?.name ?? p.league_id} · Tier ${ctx?.tier ?? league?.tier ?? "?"} · ${p.role}</div>
+          <div class="min-w-0">
+            <div class="text-sm font-semibold ${compare ? "text-[#38BDF8]" : ""}">${headerName}${compare ? " · comparado" : ""}</div>
+            <div class="text-[11px] text-slate-400">${escapeHtml(league?.name ?? p.league_id)} · Tier ${ctx?.tier ?? league?.tier ?? "?"} · ${escapeHtml(p.role)}</div>
           </div>
-          <span class="text-[10px] px-2 py-1 rounded-full bg-slate-800 text-slate-300">${ctx?.status ?? "—"}</span>
+          <span class="text-[10px] px-2 py-1 rounded-full bg-slate-800 text-slate-300">${escapeHtml(ctx?.status ?? "—")}</span>
         </div>
+        <div class="flex flex-wrap items-center gap-1.5 mt-2">
+          ${ageBadge}
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300" title="Arquetipo GMM puro por rol">${archetypeLabel} · ${(archetypeConfidence * 100).toFixed(0)}%</span>
+        </div>
+        ${dob ? `<div class="text-[10px] text-slate-500 mt-1">Fecha de nacimiento: ${escapeHtml(dob)} · ${escapeHtml(sourceText)}${p.age_confidence ? ` · confianza ${escapeHtml(p.age_confidence)}` : ""}</div>` : ""}
         <div class="grid grid-cols-3 gap-2 mt-3 text-center">
           <div><div class="text-[10px] text-slate-500">Rank</div><div class="font-mono">${ctx?.rank ?? "—"}</div></div>
           <div><div class="text-[10px] text-slate-500">PPG</div><div class="font-mono">${ctx?.ppg ?? "—"}</div></div>
@@ -113,40 +252,116 @@ import ModelLegendTab from "./ModelLegendTab.astro";
             <div class="h-full ${compare ? "bg-[#38BDF8]" : "bg-[#95BFE5]"}" style="width:${(tsi * 100).toFixed(0)}%"></div>
           </div>
         </div>
-        <div class="flex justify-between mt-3 text-xs border-t border-slate-800 pt-2">
-          <span class="text-slate-400">Context-adjusted</span>
-          <span class="font-mono ${compare ? "text-[#38BDF8]" : "text-[#F77F00]"}">${(p.context_adjusted_score ?? 0).toFixed(3)}</span>
+        <div class="mt-3 border-t border-slate-800 pt-2">
+          <div class="flex items-baseline justify-between text-xs">
+            <span class="text-slate-400" title="Context Adjusted Index: rendimiento del rol ajustado por edad, valor de mercado, nivel de liga y fuerza del equipo">Context Adjusted Index</span>
+            <span class="font-mono ${compare ? "text-[#38BDF8]" : "text-[#F77F00]"}">${cai.toFixed(1)}<span class="text-[9px] text-slate-500">/100</span></span>
+          </div>
+          <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 mt-1.5 text-[9px] text-slate-500">
+            <span title="Factor de edad (referencia 06/07/2026)">Edad ×${ctxFactors.ageFactor.toFixed(2)}</span>
+            <span title="Factor por valor de mercado (log10, neutro sin dato)">Valor ×${ctxFactors.marketValueFactor.toFixed(2)}${ctxFactors.marketValueAvailable ? "" : " (n/d)"}</span>
+            <span title="Factor por nivel de liga (elo_weight)">Liga ×${ctxFactors.leagueFactor.toFixed(2)}</span>
+            <span title="Factor por fuerza del equipo (TSI)">Equipo ×${ctxFactors.teamFactor.toFixed(2)}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-2 border-t border-slate-800/70 pt-2 text-center">
+            <div title="Clutch Factor: rendimiento en partidos de alta importancia frente a su base (0,75–1,25; neutro 1,00)">
+              <div class="text-[9px] text-slate-500">Clutch Factor</div>
+              <div class="font-mono text-xs ${clutchColor}">${clutch.toFixed(3)}</div>
+            </div>
+            <div title="Big Stage Index: exposición ponderada a partidos de alta importancia (0–100)">
+              <div class="text-[9px] text-slate-500">Big Stage Index</div>
+              <div class="font-mono text-xs ${bsiColor}">${bsi.toFixed(1)}</div>
+            </div>
+          </div>
+          <div class="text-[9px] text-slate-500 mt-1 leading-snug">${escapeHtml(stageNote)}</div>
+        </div>
+        <div class="mt-3 border-t border-slate-800 pt-2">
+          <div class="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+            <span class="font-semibold">Estilo táctico del equipo</span>
+            <span class="font-mono ${compare ? "text-[#38BDF8]" : "text-[#95BFE5]"}">${styleFit.toFixed(2)}</span>
+          </div>
+          <div class="text-[11px] text-slate-300">${styleLabel}</div>
+          ${traits.length ? `<div class="text-[10px] text-slate-500 mt-0.5">${traits.join(" · ")}</div>` : ""}
         </div>
         ${mix.length ? `
           <div class="mt-3 border-t border-slate-800 pt-2">
             <div class="flex items-center justify-between text-[10px] text-slate-400 mb-1.5">
-              <span class="font-semibold">Perfil de Arquetipos (GMM)</span>
+              <span class="font-semibold">Arquetipo (GMM puro por rol)</span>
               ${p.is_hybrid_profile || mix.length > 1 ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">PERFIL HÍBRIDO</span>' : ""}
             </div>
             ${mix
               .map(
-                (item) => `
+                (item) => {
+                  const color = data.meta.archetypes?.find((a) => a.id === item.id)?.color ?? "#F77F00";
+                  return `
                 <div class="mb-1.5">
                   <div class="flex items-baseline justify-between gap-2 text-[10px]">
-                    <span class="truncate text-slate-300" title="${item.label}">${item.label.split(" · ").pop()}</span>
+                    <span class="truncate text-slate-300" title="${escapeHtml(item.label)}">${escapeHtml(item.label.split(" · ").pop())}</span>
                     <span class="font-mono shrink-0 ${compare ? "text-[#38BDF8]" : "text-[#F77F00]"}">${(item.prob * 100).toFixed(0)}%</span>
                   </div>
                   <div class="h-1.5 rounded-full bg-slate-800 mt-0.5 overflow-hidden">
-                    <div class="h-full ${compare ? "bg-[#38BDF8]" : "bg-[#F77F00]"}" style="width:${(item.prob * 100).toFixed(0)}%"></div>
+                    <div class="h-full" style="width:${(item.prob * 100).toFixed(0)}%;background-color:${compare ? "#38BDF8" : color}"></div>
                   </div>
-                </div>`,
+                </div>`;
+                },
               )
               .join("")}
           </div>` : ""}
-        <div class="flex gap-1 mt-2">
+        ${market ? `
+          <div class="mt-3 border-t border-slate-800 pt-2">
+            <div class="flex items-baseline justify-between gap-2 text-xs">
+              <span class="text-slate-400" title="${escapeHtml(market.source)}">Valor de mercado <span class="text-[9px] text-slate-500">(ref.)</span></span>
+              <span class="font-mono text-slate-200">${escapeHtml(formatMarketValue(market.value_eur))}</span>
+            </div>
+            <div class="text-[10px] text-slate-500 mt-0.5">Actualizado ${escapeHtml(market.as_of)} · Transfermarkt · no se usa en los modelos</div>
+          </div>` : ""}
+        <div class="flex flex-wrap gap-1 mt-2">
           ${p.spatial_imputed ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#F77F00]/20 text-[#F77F00]">PRIOR XY</span>' : ""}
-          ${p.is_hybrid_profile ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">PERFIL HÍBRIDO GMM</span>' : ""}
+          ${p.is_hybrid_profile ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">ARQUETIPO HÍBRIDO</span>' : ""}
+          <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400" style="border-left:2px solid ${compare ? "#38BDF8" : archetypeColorFor(data, p)}">${archetypeLabel}</span>
         </div>
       </div>`;
   }
 
+  function contextComparisonHtml(player: PlayerNode, compare: PlayerNode): string {
+    const cmp = contextComparison(data, player, compare);
+    const deltaSign = cmp.delta >= 0 ? "+" : "";
+    const rows = cmp.rows
+      .map((row) => {
+        const ratioText =
+          Math.abs(row.deltaPct) < 0.05
+            ? "="
+            : `${row.deltaPct > 0 ? "+" : ""}${row.deltaPct.toFixed(1)}%`;
+        const ratioClass =
+          Math.abs(row.deltaPct) < 0.05
+            ? "text-slate-500"
+            : row.deltaPct > 0
+              ? "text-emerald-300"
+              : "text-rose-300";
+        return `
+          <div class="grid grid-cols-[1fr_auto_auto] gap-x-1.5 items-baseline py-1 border-b border-slate-800/60 last:border-0">
+            <span class="text-slate-400 truncate">${escapeHtml(row.label)}</span>
+            <span class="font-mono text-[9px] text-slate-400 whitespace-nowrap">${escapeHtml(row.aText)} · ${escapeHtml(row.bText)}</span>
+            <span class="font-mono text-[9px] ${ratioClass} w-12 text-right">${ratioText}</span>
+          </div>`;
+      })
+      .join("");
+    return `
+      <div class="bg-slate-900/70 rounded-xl border border-[#F77F00]/40 p-3">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-[10px] uppercase tracking-wider text-[#F77F00] font-semibold">Brecha de contexto A vs B</span>
+          <span class="font-mono text-[10px] text-slate-300">CAI ${cmp.indexA.toFixed(1)} vs ${cmp.indexB.toFixed(1)} · Δ ${deltaSign}${cmp.delta.toFixed(1)}</span>
+        </div>
+        <p class="text-[11px] text-slate-300 mt-1.5 leading-snug">${escapeHtml(cmp.verdict)}</p>
+        <div class="mt-2 text-[10px]">${rows}</div>
+        <p class="text-[9px] text-slate-500 mt-1.5">Diferencia relativa A/B por factor (${escapeHtml(cmp.mainDriver)} es la principal brecha).</p>
+      </div>`;
+  }
+
   function renderContext(player: PlayerNode, compare?: PlayerNode) {
-    contextEl.innerHTML = contextCard(player, false) + (compare ? contextCard(compare, true) : "");
+    contextEl.innerHTML =
+      contextCard(player, false) +
+      (compare ? contextCard(compare, true) + contextComparisonHtml(player, compare) : "");
   }
 
   // Cada jugador se normaliza con los bounds reales de su propio rol (via
@@ -458,24 +673,42 @@ import ModelLegendTab from "./ModelLegendTab.astro";
   }
 
   function renderNeighbors(player: PlayerNode) {
-    const links = neighborsOf(data, scoutingState.get("activeModel"), player.id).slice(0, 5);
+    const links = adjustedRecommendations(data, scoutingState.get("activeModel"), player.id, 5);
     neighborsEl.innerHTML = links
       .map((link) => {
-        const other = getPlayer(data, link.other);
-        if (!other) return "";
+        const other = link.candidate;
         const hybrid = other.role !== player.role;
         const jump = isCategoryJump(data, player, other);
         const crossLeague = isCrossLeague(player, other);
         const topArchetype = other.archetype_mix?.[0];
+        const otherArchetype = escapeHtml(archetypeLabelFor(other));
+        const gapSign = link.contextGap >= 0 ? "+" : "";
+        const gapClass =
+          Math.abs(link.contextGap) < 3
+            ? "text-slate-400"
+            : link.contextGap > 0
+              ? "text-emerald-300"
+              : "text-rose-300";
+        const cf = link.clutchFactor;
+        const cfClass =
+          cf >= 1.03 ? "text-emerald-300" : cf <= 0.97 ? "text-rose-300" : "text-slate-400";
         return `
           <button type="button" data-compare="${other.id}" class="text-left bg-slate-900/70 hover:bg-slate-800 rounded-lg border border-slate-800 p-3 transition">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-sm font-medium truncate">${other.name}</span>
-              <span class="font-mono text-[#F77F00] shrink-0">${pct(link.weight)}</span>
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-sm font-medium truncate">${escapeHtml(other.name)}</span>
+              <span class="font-mono text-[#F77F00] shrink-0" title="Puntuación ajustada = similitud base × contexto × Clutch × Big Stage">${pct(link.adjustedScore)} <span class="text-[9px] text-slate-500">aj.</span></span>
             </div>
-            <div class="text-[11px] text-slate-400 truncate">${other.team} · TSI ${(other.team_strength_index ?? 0.5).toFixed(2)} · ${leagueName(data, other)}${crossLeague ? " · " + other.league_id : ""}</div>
-            ${topArchetype ? `<div class="text-[10px] text-slate-500 truncate" title="${topArchetype.label}">${(topArchetype.prob * 100).toFixed(0)}% ${topArchetype.label.split(" · ").pop()}</div>` : ""}
-            <div class="flex gap-1 mt-1">
+            <div class="text-[11px] text-slate-400 truncate">${escapeHtml(other.team)} · TSI ${(other.team_strength_index ?? 0.5).toFixed(2)} · ${escapeHtml(leagueName(data, other))}${crossLeague ? " · " + escapeHtml(other.league_id) : ""}</div>
+            <div class="text-[10px] text-slate-500 truncate" title="${otherArchetype}">${topArchetype ? `${(topArchetype.prob * 100).toFixed(0)}% ` : ""}${otherArchetype} · ${escapeHtml(formatAge(other))}</div>
+            <div class="mt-1.5 grid grid-cols-3 gap-1 text-[9px] font-mono">
+              <span class="rounded bg-slate-950/60 px-1.5 py-0.5 text-slate-400" title="Similitud base del modelo (sin ajustar)">Base ${pct(link.baseWeight)}</span>
+              <span class="rounded bg-slate-950/60 px-1.5 py-0.5 ${gapClass}" title="Diferencia de Context Adjusted Index frente al jugador seleccionado">CAI ${link.contextIndexCandidate.toFixed(1)} (${gapSign}${link.contextGap.toFixed(1)})</span>
+              <span class="rounded bg-slate-950/60 px-1.5 py-0.5 ${cfClass}" title="Clutch Factor del candidato">CF ${cf.toFixed(2)}</span>
+            </div>
+            <div class="text-[9px] text-slate-500 mt-1">
+              Ajuste contexto ×${link.contextMod.toFixed(2)} · clutch ×${link.clutchMod.toFixed(2)} · escenario ×${link.bigStageMod.toFixed(2)} · BSI ${link.bigStageIndex.toFixed(1)}
+            </div>
+            <div class="flex gap-1 mt-1.5">
               ${hybrid ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#F77F00]/20 text-[#F77F00]">HÍBRIDO</span>' : ""}
               ${jump ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">SALTO DE CATEGORÍA</span>' : ""}
               ${other.spatial_imputed ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700/60 text-slate-300">PRIOR XY</span>' : ""}
@@ -492,6 +725,271 @@ import ModelLegendTab from "./ModelLegendTab.astro";
     });
   }
 
+  function formatDelta(delta: number, unit: string): string {
+    const sign = delta >= 0 ? "+" : "";
+    if (unit === "%") return `${sign}${delta.toFixed(1)} pts`;
+    if (unit === "partidos" || unit === "goles" || unit === "asistencias") {
+      return `${sign}${Math.round(delta)}`;
+    }
+    return `${sign}${delta.toFixed(2)}`;
+  }
+
+  function renderStats() {
+    const player = currentPlayer;
+    const compare = currentCompare;
+    if (!player) {
+      statsMetaEl.textContent = "";
+      statsGridEl.innerHTML = "";
+      statsPageEl.textContent = "";
+      statsPrev.disabled = true;
+      statsNext.disabled = true;
+      return;
+    }
+    const ds = player.display_stats;
+    const order = data.meta.display_stat_order ?? (ds ? Object.keys(ds) : []);
+    const glossary = data.meta.display_stat_glossary ?? {};
+    if (!ds || !order.length) {
+      statsMetaEl.textContent = "Sin estadísticas ampliadas para este jugador.";
+      statsGridEl.innerHTML = '<p class="text-xs italic text-slate-500 col-span-full">No hay datos de eventing 2025/26 para este nodo.</p>';
+      statsPageEl.textContent = "";
+      statsPrev.disabled = true;
+      statsNext.disabled = true;
+      return;
+    }
+    const totalPages = Math.max(1, Math.ceil(order.length / STATS_PAGE_SIZE));
+    statsPage = Math.max(0, Math.min(statsPage, totalPages - 1));
+    const start = statsPage * STATS_PAGE_SIZE;
+    const slice = order.slice(start, start + STATS_PAGE_SIZE);
+    const sourceNote = data.meta.enrichment?.display_stats?.source ?? "Eventing 2025/26";
+
+    statsGridEl.innerHTML = slice
+      .map((key) => {
+        const def = glossary[key] ?? { label: key, unit: "", category: "", definition: "" };
+        const value = ds[key];
+        const valueText = formatDisplayValue(value, def.unit);
+        let compareHtml = "";
+        if (compare?.display_stats && compare.display_stats[key] != null && value != null) {
+          const otherValue = compare.display_stats[key];
+          const delta = value - otherValue;
+          compareHtml = `
+            <div class="text-[10px] text-slate-500 mt-0.5 truncate">
+              B: ${escapeHtml(formatDisplayValue(otherValue, def.unit))} ·
+              <span class="${delta >= 0 ? "text-emerald-400" : "text-rose-400"}">${escapeHtml(formatDelta(delta, def.unit))}</span>
+            </div>`;
+        }
+        return `
+          <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2" title="${escapeHtml(def.definition)}">
+            <div class="text-[9px] uppercase tracking-wide text-slate-500 truncate">${escapeHtml(def.category)}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5 truncate">${escapeHtml(def.label)}</div>
+            <div class="font-mono text-sm text-slate-100 mt-0.5">
+              ${escapeHtml(valueText)}<span class="text-[9px] text-slate-500 ml-1">${escapeHtml(def.unit)}</span>
+            </div>
+            ${compareHtml}
+          </div>`;
+      })
+      .join("");
+    statsMetaEl.textContent = `${sourceNote} · ${order.length} métricas · no interviene en los 4 modelos`;
+    statsPageEl.textContent = `Página ${statsPage + 1} de ${totalPages} · mostrando ${start + 1}–${start + slice.length} de ${order.length}`;
+    statsPrev.disabled = statsPage === 0;
+    statsNext.disabled = statsPage >= totalPages - 1;
+  }
+
+  function renderProgressionChart(
+    points: ReturnType<typeof projectProgression>["points"],
+    ageMissing: boolean,
+  ): string {
+    const W = 560;
+    const H = 230;
+    const left = 42;
+    const right = 18;
+    const top = 18;
+    const bottom = 40;
+    const plotW = W - left - right;
+    const plotH = H - top - bottom;
+    const xFor = (i: number) =>
+      left + (points.length > 1 ? (i / (points.length - 1)) * plotW : plotW / 2);
+    const yFor = (value: number) =>
+      top + (1 - Math.max(0, Math.min(100, value)) / 100) * plotH;
+    const light = document.documentElement.dataset.theme === "light";
+    const gridColor = light ? "#cbd5e1" : "#334155";
+    const labelColor = light ? "#475569" : "#94a3b8";
+    const pointColor = light ? "#0f172a" : "#e2e8f0";
+
+    let svg = "";
+    for (const level of [0, 25, 50, 75, 100]) {
+      const y = yFor(level);
+      svg += `<line x1="${left}" y1="${y.toFixed(1)}" x2="${W - right}" y2="${y.toFixed(1)}" stroke="${gridColor}" stroke-width="1" />`;
+      svg += `<text x="${left - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${labelColor}" font-size="9">${level}</text>`;
+    }
+    const highPts = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.high).toFixed(1)}`);
+    const lowPts = points
+      .map((p, i) => ({ x: xFor(i), y: yFor(p.low) }))
+      .reverse()
+      .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+    svg += `<polygon points="${highPts.concat(lowPts).join(" ")}" fill="rgba(247,127,0,0.18)" stroke="none" />`;
+    const linePath = points
+      .map((p, i) => `${i === 0 ? "M" : "L"} ${xFor(i).toFixed(1)} ${yFor(p.index).toFixed(1)}`)
+      .join(" ");
+    svg += `<path d="${linePath}" fill="none" stroke="#F77F00" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`;
+
+    points.forEach((p, i) => {
+      const x = xFor(i);
+      const y = yFor(p.index);
+      const yearLabel = p.year === 0 ? "Actual" : `+${p.year} año${p.year > 1 ? "s" : ""}`;
+      const ageLabel = p.age == null ? "edad n/d" : `${p.age} años`;
+      svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#F77F00" stroke="${pointColor}" stroke-width="1.2" />`;
+      svg += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" text-anchor="middle" fill="${pointColor}" font-size="10" font-weight="600">${p.index.toFixed(1)}</text>`;
+      svg += `<text x="${x.toFixed(1)}" y="${H - 24}" text-anchor="middle" fill="${labelColor}" font-size="10">${yearLabel}</text>`;
+      svg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="${labelColor}" font-size="9">${ageLabel}</text>`;
+    });
+    if (ageMissing) {
+      svg += `<text x="${W - right}" y="${top}" text-anchor="end" fill="${labelColor}" font-size="9">Sin fecha de nacimiento · curva plana</text>`;
+    }
+    return svg;
+  }
+
+  function renderProgression(player: PlayerNode) {
+    const method = data.meta.progression_method;
+    const result = projectProgression(player, method);
+    const current = result.points[0];
+    progressionSummaryEl.textContent =
+      `Edad actual ${result.currentAge == null ? "no disponible" : `${result.currentAge} años`} · ` +
+      `índice actual ${current.index.toFixed(1)}/100 · CAI ${result.contextIndex.toFixed(1)} · ` +
+      `CF ${result.clutchFactor.toFixed(2)} · BSI ${result.bigStageIndex.toFixed(1)} · ` +
+      `proyección a ${result.points.length - 1} años`;
+    const reliability = result.reliability;
+    progressionReliabilityEl.textContent =
+      reliability >= 0.75
+        ? `Fiabilidad alta · ${Math.round(reliability * 100)}% minutos`
+        : reliability >= 0.45
+          ? `Fiabilidad media · ${Math.round(reliability * 100)}% minutos`
+          : `Fiabilidad baja · ${Math.round(reliability * 100)}% minutos`;
+    progressionReliabilityEl.className =
+      `text-[10px] px-2 py-1 rounded-full ${
+        reliability >= 0.75
+          ? "bg-emerald-500/15 text-emerald-300"
+          : reliability >= 0.45
+            ? "bg-[#F77F00]/15 text-[#F77F00]"
+            : "bg-rose-500/15 text-rose-300"
+      }`;
+    progressionSvg.innerHTML = renderProgressionChart(result.points, result.ageMissing);
+
+    progressionTableEl.innerHTML = `
+      <table class="w-full text-left">
+        <thead class="text-[9px] uppercase text-slate-500 border-b border-slate-800">
+          <tr>
+            <th class="py-1 pr-2 font-medium">Horizonte</th>
+            <th class="py-1 pr-2 font-medium">Edad</th>
+            <th class="py-1 pr-2 font-medium text-right">Índice</th>
+            <th class="py-1 font-medium text-right">Banda</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/70">
+          ${result.points
+            .map(
+              (point) => `
+            <tr>
+              <td class="py-1 pr-2 text-slate-300">${point.year === 0 ? "Actual" : `+${point.year} año${point.year > 1 ? "s" : ""}`}</td>
+              <td class="py-1 pr-2 text-slate-400">${point.age == null ? "—" : point.age}</td>
+              <td class="py-1 pr-2 text-right font-mono text-[#F77F00]">${point.index.toFixed(1)}</td>
+              <td class="py-1 text-right font-mono text-slate-500">${point.low.toFixed(0)}–${point.high.toFixed(0)}</td>
+            </tr>`,
+            )
+            .join("")}
+        </tbody>
+      </table>`;
+
+    const basis = player.progression_basis ?? {
+      metric_fit: 0.5,
+      archetype_fit: player.archetype_confidence ?? 0.5,
+      style_fit: player.style_fit ?? 0.5,
+      minutes_reliability: reliability,
+    };
+    const basisRows: Array<{
+      label: string;
+      text: string;
+      value: number;
+      color: string;
+      title: string;
+    }> = [
+      {
+        label: "Rendimiento en métricas del rol",
+        text: (basis.metric_fit * 100).toFixed(0),
+        value: basis.metric_fit * 100,
+        color: "#95BFE5",
+        title: "Media de las 6 métricas del macro-rol normalizadas por sus bounds",
+      },
+      {
+        label: "Ajuste al arquetipo",
+        text: (basis.archetype_fit * 100).toFixed(0),
+        value: basis.archetype_fit * 100,
+        color: "#95BFE5",
+        title: "Probabilidad del arquetipo dominante en el GMM puro por rol",
+      },
+      {
+        label: "Ajuste al estilo táctico",
+        text: (basis.style_fit * 100).toFixed(0),
+        value: basis.style_fit * 100,
+        color: "#95BFE5",
+        title: "Alineación entre las dimensiones de estilo del equipo y los percentiles del jugador",
+      },
+      {
+        label: "Fiabilidad por minutos",
+        text: (basis.minutes_reliability * 100).toFixed(0),
+        value: basis.minutes_reliability * 100,
+        color: "#95BFE5",
+        title: "Confianza según minutos 2025/26 (referencia 1.800')",
+      },
+      {
+        label: "Contexto (CAI / factor)",
+        text: `${result.contextIndex.toFixed(1)} · ×${result.contextFactor.toFixed(2)}`,
+        value: result.contextIndex,
+        color: "#F77F00",
+        title: `Edad ×${result.ageFactor.toFixed(2)} · valor ×${result.marketValueFactor.toFixed(2)} · liga ×${result.leagueFactor.toFixed(2)} · equipo ×${result.teamFactor.toFixed(2)}`,
+      },
+      {
+        label: "Clutch Factor",
+        text: `${result.clutchFactor.toFixed(2)} · ×${result.clutchMod.toFixed(2)}`,
+        value: Math.max(0, Math.min(100, ((result.clutchFactor - 0.75) / 0.5) * 100)),
+        color: result.clutchFactor >= 1 ? "#34d399" : "#fb7185",
+        title: "Rendimiento en partidos de alta importancia frente a la base (0,75–1,25; neutro 1,00)",
+      },
+      {
+        label: "Big Stage Index",
+        text: `${result.bigStageIndex.toFixed(1)} · ×${result.bigStageMod.toFixed(2)}`,
+        value: result.bigStageIndex,
+        color: "#F77F00",
+        title: "Exposición ponderada a partidos de alta importancia (0–100; referencia 50)",
+      },
+    ];
+    progressionBasisEl.innerHTML = basisRows
+      .map(
+        (row) => `
+        <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2" title="${escapeHtml(row.title)}">
+          <div class="flex justify-between gap-2 text-slate-400">
+            <span class="truncate">${escapeHtml(row.label)}</span>
+            <span class="font-mono text-slate-200 whitespace-nowrap">${escapeHtml(row.text)}</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-800 mt-1 overflow-hidden">
+            <div class="h-full" style="width:${Math.max(0, Math.min(100, row.value)).toFixed(0)}%;background-color:${row.color}"></div>
+          </div>
+        </div>`,
+      )
+      .join("");
+
+    const caveatParts = [method?.caveats?.[0] ?? "Proyección orientativa basada en una única temporada 2025/26."];
+    if (result.ageMissing) {
+      caveatParts.push("Sin fecha de nacimiento: la curva se mantiene plana y la banda de incertidumbre se amplía.");
+    }
+    progressionCaveatEl.textContent = caveatParts.join(" ");
+
+    progressionMethodEl.innerHTML = `
+      <p>${escapeHtml(method?.summary ?? "Proyección orientativa basada en el rendimiento actual, el arquetipo, el estilo táctico y la edad.")}</p>
+      ${method?.inputs?.length ? `<ul class="list-disc pl-4 space-y-0.5">${method.inputs.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}
+      ${method?.caveats?.length ? `<ul class="list-disc pl-4 space-y-0.5 text-slate-500">${method.caveats.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}`;
+    progressionPanel.classList.remove("hidden");
+  }
+
   function render() {
     const state = scoutingState.snapshot;
     const player = getPlayer(data, state.selectedPlayerId);
@@ -506,12 +1004,23 @@ import ModelLegendTab from "./ModelLegendTab.astro";
       updateSpatialTabs(false);
       compareNameEl.classList.add("hidden");
       radarLegend.classList.add("hidden");
+      currentPlayer = undefined;
+      currentCompare = undefined;
+      statsPlayerId = null;
+      renderStats();
+      progressionPanel.classList.add("hidden");
       return;
     }
     const compare = getPlayer(data, state.comparePlayerId);
+    currentPlayer = player;
+    currentCompare = compare;
+    if (statsPlayerId !== player.id) {
+      statsPlayerId = player.id;
+      statsPage = 0;
+    }
     nameEl.textContent = player.name;
     metaEl.textContent =
-      `${player.role} · ${player.cluster_label} · ${player.minutes} min` +
+      `${player.role} · ${archetypeLabelFor(player)} · ${formatAge(player)} · ${player.minutes} min` +
       (player.spatial_imputed ? " · (Prior XY)" : "");
     if (compare) {
       compareNameEl.textContent =
@@ -531,8 +1040,14 @@ import ModelLegendTab from "./ModelLegendTab.astro";
       contextEl.innerHTML = "";
     }
     renderRadar(player, compare, state.contextMode);
+    renderStats();
     if (!compare && spatialLayer === "diff") spatialLayer = "origin";
     renderSpatial(player, compare);
+    try {
+      renderProgression(player);
+    } catch {
+      progressionPanel.classList.add("hidden");
+    }
     renderNeighbors(player);
   }
 
