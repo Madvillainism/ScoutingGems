@@ -42,7 +42,7 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 
 - **Eventing Stats Perform 2025/26**: eventos de `ENG-PL`, `ENG-C`, `SPA-PD` y `SPA-SD` para
   las 10 métricas del modelo, las 29 estadísticas ampliadas y los estilos tácticos por equipo
-  (86 equipos). PSG no aparece en la muestra porque la Ligue 1 no está incluida.
+  (86 equipos). La Ligue 1 y las competiciones continentales quedan fuera de la muestra.
 - **Wikidata**: [wikidata.org](https://www.wikidata.org/). Fechas de nacimiento de futbolistas
   obtenidas por etiqueta exacta y club; la edad se calcula en el cliente a partir de la fecha
   completa (`date_of_birth`) para que sea dinámica.
@@ -89,7 +89,7 @@ datos vive en el repositorio y regenera el JSON que consume la web.
     paginadas en el inspector y ausentes de los 4 modelos de similitud.
   - **Estilos tácticos por equipo**: 6 dimensiones (posesión, progresión, verticalidad, presión
     alta, amplitud y ritmo) en `meta.team_styles` para 86 equipos; panel de equipos populares
-    con Real Madrid, Barcelona y Liverpool, y estado explícito de no disponibilidad para PSG.
+    con Real Madrid, Barcelona, Liverpool y Aston Villa, todos con estilo disponible.
   - **Progresión a 3 años**: `progression_basis` (ajuste de métricas del rol, arquetipo, estilo
     y fiabilidad por minutos) y `meta.progression_method`; la curva se calcula en el cliente
     desde la edad y es una proyección transparente basada en supuestos, no una serie observada.
@@ -105,10 +105,12 @@ datos vive en el repositorio y regenera el JSON que consume la web.
     exposición ponderada a partidos importantes y `clutch_factor` (≈0,75–1,25, neutro 1,00)
     compara el rendimiento en esos partidos con la base del jugador (con contracción por
     minutos). Fórmulas y límites en `meta.clutch_method`.
-  - **Capa de ajuste explícita**: las recomendaciones Top-5 se reordenan por
-    `similitud_base × contexto × Clutch × Big Stage` y la proyección incorpora los mismos
-    factores; los cuatro modelos base (`links`, `positions` y métricas) permanecen intactos.
-    Ver `meta.model_adjustment`.
+  - **Grafo reprocesado y capa de ajuste explícita**: cada uno de los cuatro modelos incorpora
+    `adjusted_links`, con los mismos pares que `links` pero pesos reordenados por
+    `similitud_base × contexto (CAI) × Clutch × Big Stage`. El Top-5 cambia respecto al grafo
+    base en un 85,6 %–94,9 % de los jugadores según el modelo. La proyección incorpora los
+    mismos factores; `links`, `positions` y las métricas base permanecen intactos. Ver
+    `meta.model_adjustment` y `meta.graph_reprocessing`.
 - `src/data/scouting_graph_data_old.json`: dataset histórico 2015/16 de 916 jugadores
   (404 Premier League + 512 Championship), base de las fases 1–4.
 - 10 métricas `/90`, 24 zonas espaciales 4×3, 5 macro-roles, glosario de métricas y contexto
@@ -132,6 +134,10 @@ datos vive en el repositorio y regenera el JSON que consume la web.
    (fórmulas, ponderación de partidos, uso y límites), tests automáticos del constructor de
    arquetipo personalizado (`npm test`) y reprocesamiento del dataset que integra las edades y
    los valores de mercado recuperados de Wikidata y Transfermarkt.
+8. **Fase 8**: sustitución del equipo no disponible por Aston Villa en el panel de estilos tácticos populares,
+   reprocesamiento de los cuatro grafos (`adjusted_links`) con edad, valor de mercado, CAI,
+   Clutch Factor y Big Stage Index, y ampliación de la batería de tests a todas las capas
+   aditivas y al grafo reprocesado.
 
 ## Modelos y métricas
 
@@ -211,11 +217,17 @@ ni las 10 métricas de entrada de los cuatro modelos.
   no incluye Champions League, Europa League ni eliminatorias continentales. El Big Stage
   Index y el Clutch Factor aproximan la importancia con liga, jornada, clasificación y TSI del
   rival, por lo que no pueden identificar una final continental real.
-- **Ajuste de recomendaciones y proyección**: `score_ajustado = similitud_base × (1 − 0,35 ×
-  |CAI_candidato − CAI_jugador|/100) × (1 + 0,06 × clip((CF − 1)/0,25, −1, 1)) × (1 + 0,05 ×
-  clip((BSI − 50)/50, −1, 1))`. La proyección usa el mismo CAI y los modificadores de Clutch y
-  Big Stage. Los pesos son una elección de diseño heurística y transparente, no aprendida; los
-  enlaces, posiciones y métricas de los cuatro modelos base no cambian.
+- **Reprocesamiento de los grafos (`adjusted_links`)**: para cada arista se calcula
+  `peso_ajustado = clip(peso_base × (1 − 0,35 × |CAI_dest − CAI_orig|/100) × (1 + 0,06 ×
+  clip((CF_dest − 1)/0,25, −1, 1)) × (1 + 0,05 × clip((BSI_dest − 50)/50, −1, 1)), 0, 1)`.
+  El CAI incorpora edad, valor de mercado, nivel de liga y TSI; el Clutch Factor y el Big Stage
+  Index ponderan el escenario del candidato. El visor usa `adjusted_links` para el encuadre del
+  nodo y las recomendaciones Top-5, mostrando siempre `links` como similitud base. Los enlaces
+  originales, las posiciones y las métricas de los cuatro modelos no cambian; las estadísticas
+  por modelo están en `meta.graph_reprocessing.per_model`.
+- **Ajuste de recomendaciones y proyección**: la proyección usa el mismo CAI y los modificadores
+  de Clutch y Big Stage. Los pesos son una elección de diseño heurística y transparente, no
+  aprendida; el ajuste evita equiparar perfiles de niveles competitivos muy distintos.
 
 ## Comandos
 
@@ -226,7 +238,7 @@ ni las 10 métricas de entrada de los cuatro modelos.
 | `npm run build` | Compila a `dist/` |
 | `npm run preview` | Previsualiza el build |
 | `npm run check` | `astro check` (TypeScript) |
-| `npm test` | `vitest run`: tests del constructor de arquetipo y de integridad de datos (11 tests) |
+| `npm test` | `vitest run`: tests del constructor de arquetipo, ayuda, grafo reprocesado e integridad de datos (20 tests) |
 
 Regeneración del dataset histórico:
 

@@ -1,4 +1,4 @@
-import type { ModelKey, ScoutingData } from "../types/scouting";
+import type { GraphLink, ModelKey, ScoutingData } from "../types/scouting";
 import { hybridIds, nodeMatchesFilters, type NodeFilterState } from "./data";
 import type { ScoutingState } from "./scoutingState";
 
@@ -127,13 +127,19 @@ export class GraphRenderer {
     this.ty = this.height / 2 - ((Math.min(...ys) + Math.max(...ys)) / 2) * this.scale;
   }
 
+  /** Aristas activas: capa reprocesada con contexto/Clutch/BSI si está disponible. */
+  private activeLinks(): GraphLink[] {
+    const model = this.data.models[this.model];
+    return model.adjusted_links?.length ? model.adjusted_links : model.links;
+  }
+
   /** Encuadra el nodo y hasta 5 vecinos top-5 por peso del modelo activo. */
   focusNode(id: number): void {
     const nodePoint = this.positions.get(id);
     if (!nodePoint) return;
 
     const bestWeight = new Map<number, number>();
-    for (const link of this.data.models[this.model].links) {
+    for (const link of this.activeLinks()) {
       const other = link.source === id ? link.target : link.target === id ? link.source : null;
       if (other === null) continue;
       const previous = bestWeight.get(other);
@@ -386,14 +392,14 @@ export class GraphRenderer {
     const egonet = new Set<number>();
     if (this.selectedId != null) {
       egonet.add(this.selectedId);
-      for (const link of this.data.models[this.model].links) {
+      for (const link of this.activeLinks()) {
         if (link.source === this.selectedId) egonet.add(link.target);
         if (link.target === this.selectedId) egonet.add(link.source);
       }
     }
 
     // Aristas
-    for (const link of this.data.models[this.model].links) {
+    for (const link of this.activeLinks()) {
       if (!this.visible(link.source) || !this.visible(link.target)) continue;
       const a = this.positions.get(link.source);
       const b = this.positions.get(link.target);

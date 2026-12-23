@@ -30,6 +30,11 @@ const styleDimensions = data.meta.style_dimensions ?? [];
 const agesMeta = data.meta.enrichment?.ages;
 const statsMeta = data.meta.enrichment?.display_stats;
 const styleMeta = data.meta.enrichment?.team_styles;
+const reprocessMeta = data.meta.graph_reprocessing?.per_model ?? {};
+const reprocessPcts = Object.values(reprocessMeta).map((item) => item.top5_changed_pct ?? 0);
+const avgTop5Changed = reprocessPcts.length
+  ? Math.round(reprocessPcts.reduce((sum, value) => sum + value, 0) / reprocessPcts.length)
+  : null;
 ---
 
 <section class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4">
@@ -129,7 +134,9 @@ const styleMeta = data.meta.enrichment?.team_styles;
     Cobertura: {agesMeta ? `${agesMeta.coverage ?? 0}/${agesMeta.total ?? data.nodes.length} edades` : "edades"} ·
     {statsMeta?.n_metrics ?? 29} estadísticas ampliadas ·
     {styleMeta?.n_teams ?? Object.keys(data.meta.team_styles ?? {}).length} equipos con estilo táctico ·
-    Los cuatro modelos de similitud no cambian.
+    {avgTop5Changed != null
+      ? `grafo reprocesado (Top-5 reordenado en ~${avgTop5Changed}% de jugadores) · modelos base intactos`
+      : "Los cuatro modelos de similitud no cambian."}
   </p>
 
   {

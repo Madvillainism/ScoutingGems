@@ -281,6 +281,35 @@ export function neighborsOf(data: ScoutingData, model: ModelKey, id: number): Ne
   return [...best.values()].sort((a, b) => b.weight - a.weight);
 }
 
+/** Vecinos del grafo reprocesado (adjusted_links), con fallback a links base. */
+export function reprocessedNeighborsOf(
+  data: ScoutingData,
+  model: ModelKey,
+  id: number,
+): NeighborLink[] {
+  const modelData = getModel(data, model);
+  const links = modelData.adjusted_links?.length ? modelData.adjusted_links : modelData.links;
+  const best = new Map<number, NeighborLink>();
+  for (const link of links) {
+    if (link.source !== id && link.target !== id) continue;
+    const other = link.source === id ? link.target : link.source;
+    const previous = best.get(other);
+    if (!previous || link.weight > previous.weight) {
+      best.set(other, {
+        source: link.source,
+        target: link.target,
+        weight: link.weight,
+        other,
+      });
+    }
+  }
+  return [...best.values()].sort((a, b) => b.weight - a.weight);
+}
+
+function linkPairKey(a: number, b: number): string {
+  return a < b ? `${a}:${b}` : `${b}:${a}`;
+}
+
 export function hybridIds(data: ScoutingData, model: ModelKey): Set<number> {
   const roles = new Map(data.nodes.map((n) => [n.id, n.role]));
   const ids = new Set<number>();
@@ -671,11 +700,14 @@ export function adjustRecommendation(
 
 export interface AdjustedNeighbor extends NeighborLink, RecommendationAdjustment {
   candidate: PlayerNode;
+  /** True cuando el peso proviene de models[key].adjusted_links reprocesado. */
+  reprocessed?: boolean;
 }
 
 /**
- * Recomendaciones del modelo activo reordenadas por la capa explícita de
- * contexto + Clutch + Big Stage. Los enlaces base no se alteran.
+ * Recomendaciones del modelo activo a partir de la capa reprocesada
+ * (adjusted_links: contexto/CAI + Clutch + Big Stage), manteniendo visible la
+ * similitud base de links. Si la capa no existe, calcula el ajuste al vuelo.
  */
 export function adjustedRecommendations(
   data: ScoutingData,
@@ -686,14 +718,33 @@ export function adjustedRecommendations(
   const player = getPlayer(data, playerId);
   if (!player) return [];
   const weights = data.meta.model_adjustment?.weights ?? {};
+  const modelData = getModel(data, model);
+  const useReprocessed = Boolean(modelData.adjusted_links?.length);
+  const baseByPair = new Map<string, number>();
+  if (useReprocessed) {
+    for (const link of modelData.links) {
+      const key = linkPairKey(link.source, link.target);
+      const previous = baseByPair.get(key);
+      if (previous === undefined || link.weight > previous) baseByPair.set(key, link.weight);
+    }
+  }
+  const sourceLinks = useReprocessed
+    ? reprocessedNeighborsOf(data, model, playerId)
+    : neighborsOf(data, model, playerId);
   const rows: AdjustedNeighbor[] = [];
-  for (const link of neighborsOf(data, model, playerId)) {
+  for (const link of sourceLinks) {
     const candidate = getPlayer(data, link.other);
     if (!candidate) continue;
+    const baseWeight = useReprocessed
+      ? (baseByPair.get(linkPairKey(link.source, link.target)) ?? link.weight)
+      : link.weight;
+    const computed = adjustRecommendation(player, candidate, baseWeight, weights);
     rows.push({
       ...link,
       candidate,
-      ...adjustRecommendation(player, candidate, link.weight, weights),
+      ...computed,
+      adjustedScore: useReprocessed ? clamp(link.weight, 0, 1) : computed.adjustedScore,
+      reprocessed: useReprocessed,
     });
   }
   rows.sort((a, b) => b.adjustedScore - a.adjustedScore || b.baseWeight - a.baseWeight);

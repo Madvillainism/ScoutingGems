@@ -137,9 +137,10 @@
       <p class="text-[10px] text-slate-500">
         Los cuatro modelos comparten el mismo espacio de entrada (10 métricas /90 + 24 zonas) y
         devuelven similitud coseno. Las estadísticas ampliadas, la edad, los estilos, el CAI, el
-        Clutch Factor y el Big Stage Index son capas aditivas: no alteran los enlaces ni las
-        posiciones de los modelos base; el CAI, el Clutch y el escenario se aplican de forma
-        explícita al reordenar recomendaciones y calcular la proyección.
+        Clutch Factor y el Big Stage Index son capas aditivas: no alteran <code>links</code>, las
+        posiciones ni las métricas de los modelos base. El grafo se reprocesa en
+        <code>adjusted_links</code> con CAI, Clutch y Big Stage para ordenar las recomendaciones y
+        el foco del visor, y los mismos factores entran en la proyección.
       </p>`;
   }
 

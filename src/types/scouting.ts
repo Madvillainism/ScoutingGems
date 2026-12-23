@@ -192,6 +192,27 @@ export interface ModelAdjustment {
   caveats?: string[];
 }
 
+export interface GraphReprocessingMeta {
+  title?: string;
+  base_models_unchanged?: boolean;
+  adjusted_field?: string;
+  inputs?: string[];
+  formula?: string;
+  per_model?: Record<
+    string,
+    {
+      links: number;
+      changed_edges: number;
+      changed_edges_pct: number;
+      players_with_neighbors: number;
+      top5_changed_players: number;
+      top5_changed_pct: number;
+      mean_weight_delta: number;
+    }
+  >;
+  note?: string;
+}
+
 export interface ProgressionMethod {
   horizon_years: number;
   title: string;
@@ -296,6 +317,8 @@ export interface ModelData {
   /** id del jugador -> coordenadas [x, y] ya escaladas al rango comun. */
   positions: Record<string, [number, number]>;
   links: GraphLink[];
+  /** Aristas reprocesadas con CAI (edad, valor de mercado, liga, TSI), Clutch y Big Stage. */
+  adjusted_links?: GraphLink[];
 }
 
 export interface PlayerNode {
@@ -405,6 +428,7 @@ export interface ScoutingMeta {
   context_method?: ContextMethod;
   clutch_method?: ClutchMethod;
   model_adjustment?: ModelAdjustment;
+  graph_reprocessing?: GraphReprocessingMeta;
   display_stat_order?: string[];
   display_stat_glossary?: Record<string, DisplayStatDefinition>;
   enrichment?: EnrichmentMeta;

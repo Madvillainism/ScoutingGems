@@ -7,6 +7,11 @@ const marketCoverage = meta.enrichment?.market_values?.coverage ?? null;
 const marketTotal = meta.enrichment?.market_values?.total ?? null;
 const caiCoverage = meta.enrichment?.context_adjusted?.coverage ?? null;
 const nodesTotal = meta.enrichment?.context_adjusted?.total ?? null;
+const reprocess = meta.graph_reprocessing?.per_model ?? {};
+const reprocessValues = Object.values(reprocess) as Array<{ top5_changed_pct?: number }>;
+const top5ChangedPct = reprocessValues.length
+  ? Math.round(reprocessValues.reduce((sum, item) => sum + (item.top5_changed_pct ?? 0), 0) / reprocessValues.length)
+  : null;
 ---
 
 <section id="ayuda" class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-2xl p-4 md:p-6">
@@ -111,17 +116,19 @@ const nodesTotal = meta.enrichment?.context_adjusted?.total ?? null;
           </h3>
           <ul class="mt-2 space-y-2 text-[11px] text-slate-400">
             <li>
-              <strong class="text-slate-300">Recomendaciones Top-5:</strong> la similitud base del modelo se
-              multiplica por un ajuste de contexto (CAI), por el Clutch Factor y por el Big Stage Index.
-              La similitud original se sigue mostrando como «Base».
+              <strong class="text-slate-300">Recomendaciones Top-5:</strong> se leen de los grafos
+              reprocesados (<code>adjusted_links</code>), donde la similitud base se multiplica por un ajuste de
+              contexto (CAI: edad, valor de mercado, liga y TSI), por el Clutch Factor y por el Big
+              Stage Index. La similitud original se sigue mostrando como «Base».
             </li>
             <li>
               <strong class="text-slate-300">Proyección a 3 años:</strong> el índice actual y su desglose
               incorporan el CAI (edad, valor de mercado, liga y equipo), el Clutch Factor y el Big Stage Index.
             </li>
             <li>
-              <strong class="text-slate-300">Modelos base:</strong> los enlaces, posiciones y métricas de los
-              cuatro modelos de similitud no se modifican; estas capas son aditivas y trazables.
+              <strong class="text-slate-300">Modelos base:</strong> los enlaces originales (<code>links</code>),
+              posiciones y métricas de los cuatro modelos no se modifican; <code>adjusted_links</code> es una capa
+              aditiva y trazable que usa el visor para el foco y las recomendaciones.
             </li>
           </ul>
           <div class="mt-3 flex flex-wrap gap-1.5 text-[10px]">
@@ -133,6 +140,9 @@ const nodesTotal = meta.enrichment?.context_adjusted?.total ?? null;
             )}
             {caiCoverage != null && nodesTotal != null && (
               <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">CAI: {caiCoverage}/{nodesTotal}</span>
+            )}
+            {top5ChangedPct != null && (
+              <span class="px-2 py-0.5 rounded-full bg-[#95BFE5]/15 text-[#95BFE5]">Top-5 reprocesado: ~{top5ChangedPct}%</span>
             )}
           </div>
         </article>
