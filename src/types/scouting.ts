@@ -125,6 +125,9 @@ export interface ClutchComponents {
   base_perf: number | null;
   big_perf: number | null;
   stage_weighted_perf: number | null;
+  strong_base_perf?: number | null;
+  strong_big_perf?: number | null;
+  strong_action_share?: number;
   big_minutes: number;
   big_matches: number;
   ratio: number | null;
@@ -171,6 +174,10 @@ export interface ClutchMethod {
   stakes_bonus?: string;
   big_stage_index?: string;
   clutch_factor?: string;
+  match_performance_formula?: string;
+  strong_action_weights?: Record<string, number>;
+  strong_action_caps_p90?: Record<string, number>;
+  strong_action_share?: number;
   big_match_threshold?: number;
   big_match_minutes_min?: number;
   note?: string;
@@ -187,6 +194,7 @@ export interface ModelAdjustment {
     clutch_weight: number;
     big_stage_weight: number;
     big_stage_reference: number;
+    role_mismatch_penalty?: number;
   };
   note?: string;
   caveats?: string[];

@@ -852,7 +852,11 @@ const roles = (graphData.meta?.roles ??
     const clutchMod = 1 + 0.06 * Math.max(-1, Math.min(1, (cf - 1) / 0.25));
     const bsi = candidate.big_stage_index == null ? 50 : Number(candidate.big_stage_index);
     const stageMod = 1 + 0.05 * Math.max(-1, Math.min(1, (bsi - 50) / 50));
-    return Math.max(0, Math.min(1, baseWeight * ctxMod * clutchMod * stageMod));
+    const rolePenalty = Number(rawData.meta?.model_adjustment?.weights?.role_mismatch_penalty ?? 0.35);
+    const roleMod = anchor.role && candidate.role && anchor.role !== candidate.role
+      ? 1 - rolePenalty
+      : 1;
+    return Math.max(0, Math.min(1, baseWeight * ctxMod * clutchMod * stageMod * roleMod));
   }
 
   function clearSelection(animateRestore = true, refit = true) {

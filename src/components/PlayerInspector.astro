@@ -696,7 +696,7 @@ import ModelLegendTab from "./ModelLegendTab.astro";
           <button type="button" data-compare="${other.id}" class="text-left bg-slate-900/70 hover:bg-slate-800 rounded-lg border border-slate-800 p-3 transition">
             <div class="flex items-baseline justify-between gap-2">
               <span class="text-sm font-medium truncate">${escapeHtml(other.name)}</span>
-              <span class="font-mono text-[#F77F00] shrink-0" title="Puntuación ajustada = similitud base × contexto × Clutch × Big Stage">${pct(link.adjustedScore)} <span class="text-[9px] text-slate-500">aj.</span></span>
+              <span class="font-mono text-[#F77F00] shrink-0" title="Puntuación ajustada = similitud base × contexto × Clutch × Big Stage × rol">${pct(link.adjustedScore)} <span class="text-[9px] text-slate-500">aj.</span></span>
             </div>
             <div class="text-[11px] text-slate-400 truncate">${escapeHtml(other.team)} · TSI ${(other.team_strength_index ?? 0.5).toFixed(2)} · ${escapeHtml(leagueName(data, other))}${crossLeague ? " · " + escapeHtml(other.league_id) : ""}</div>
             <div class="text-[10px] text-slate-500 truncate" title="${otherArchetype}">${topArchetype ? `${(topArchetype.prob * 100).toFixed(0)}% ` : ""}${otherArchetype} · ${escapeHtml(formatAge(other))}</div>
@@ -706,9 +706,10 @@ import ModelLegendTab from "./ModelLegendTab.astro";
               <span class="rounded bg-slate-950/60 px-1.5 py-0.5 ${cfClass}" title="Clutch Factor del candidato">CF ${cf.toFixed(2)}</span>
             </div>
             <div class="text-[9px] text-slate-500 mt-1">
-              Ajuste contexto ×${link.contextMod.toFixed(2)} · clutch ×${link.clutchMod.toFixed(2)} · escenario ×${link.bigStageMod.toFixed(2)} · BSI ${link.bigStageIndex.toFixed(1)}
+              Ajuste contexto ×${link.contextMod.toFixed(2)} · clutch ×${link.clutchMod.toFixed(2)} · escenario ×${link.bigStageMod.toFixed(2)}${link.roleMismatch ? ` · rol ×${link.roleMod.toFixed(2)}` : ""} · BSI ${link.bigStageIndex.toFixed(1)}
             </div>
             <div class="flex gap-1 mt-1.5">
+              ${link.roleMismatch ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">OTRO ROL</span>' : ""}
               ${hybrid ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#F77F00]/20 text-[#F77F00]">HÍBRIDO</span>' : ""}
               ${jump ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#95BFE5]/20 text-[#95BFE5]">SALTO DE CATEGORÍA</span>' : ""}
               ${other.spatial_imputed ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700/60 text-slate-300">PRIOR XY</span>' : ""}

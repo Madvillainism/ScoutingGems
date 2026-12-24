@@ -84,12 +84,44 @@ describe("Constructor de arquetipo personalizado", () => {
     expect(results[0].affinity).toBeCloseTo(1, 6);
   });
 
+  it("el creador reordena los perfiles cuando se mueven los ejes objetivo", () => {
+    const role = "Forward";
+    const axes = archetypeAxesFor(role);
+    const lowTargets = Object.fromEntries(axes.map((key) => [key, 0]));
+    const highTargets = Object.fromEntries(axes.map((key) => [key, 100]));
+    const low = rankArchetypeMatches(data, role, lowTargets, 5);
+    const high = rankArchetypeMatches(data, role, highTargets, 5);
+    expect(low).toHaveLength(5);
+    expect(high).toHaveLength(5);
+    expect(low.map((r) => r.node.id)).not.toEqual(high.map((r) => r.node.id));
+    expect(low[0].affinity).toBeGreaterThan(low[4].affinity);
+    expect(high[0].affinity).toBeGreaterThan(high[4].affinity);
+    const neutral = rankArchetypeMatches(data, role, {}, 5);
+    expect(neutral).toHaveLength(5);
+  });
+
   it("los campos de arquetipo del dataset son coherentes para todos los nodos", () => {
     const archetypes = data.meta.archetypes ?? [];
-    expect(archetypes).toHaveLength(15);
+    expect(archetypes).toHaveLength(18);
     expect(data.meta.roles).toHaveLength(5);
+    const expectedPerRole: Record<string, number> = {
+      "Center Back": 3,
+      "Full Back": 4,
+      "Defensive/Central Midfielder": 4,
+      "Attacking Midfielder / Winger": 3,
+      Forward: 4,
+    };
     for (const role of data.meta.roles) {
-      expect(archetypes.filter((archetype) => archetype.role === role)).toHaveLength(3);
+      expect(archetypes.filter((archetype) => archetype.role === role)).toHaveLength(
+        expectedPerRole[role],
+      );
+    }
+    for (const label of [
+      "Lateral centrador",
+      "Interior creativo con llegada",
+      "Delantero fuerte en aire",
+    ]) {
+      expect(archetypes.some((archetype) => archetype.label === label)).toBe(true);
     }
     const byId = new Map(archetypes.map((archetype) => [archetype.id, archetype]));
     expect(byId.size).toBe(archetypes.length);

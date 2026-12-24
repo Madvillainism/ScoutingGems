@@ -638,6 +638,7 @@ export interface AdjustmentWeights {
   clutch_weight: number;
   big_stage_weight: number;
   big_stage_reference: number;
+  role_mismatch_penalty?: number;
 }
 
 export const DEFAULT_ADJUSTMENT_WEIGHTS: AdjustmentWeights = {
@@ -645,6 +646,7 @@ export const DEFAULT_ADJUSTMENT_WEIGHTS: AdjustmentWeights = {
   clutch_weight: 0.06,
   big_stage_weight: 0.05,
   big_stage_reference: 50,
+  role_mismatch_penalty: 0.35,
 };
 
 export interface RecommendationAdjustment {
@@ -656,6 +658,8 @@ export interface RecommendationAdjustment {
   contextMod: number;
   clutchMod: number;
   bigStageMod: number;
+  roleMod: number;
+  roleMismatch: boolean;
   clutchFactor: number;
   bigStageIndex: number;
   adjustedScore: number;
@@ -679,8 +683,10 @@ export function adjustRecommendation(
   const stageRef = w.big_stage_reference || 50;
   const bigStageMod =
     1 + w.big_stage_weight * clamp((bigStageIndex - stageRef) / stageRef, -1, 1);
+  const roleMismatch = Boolean(target.role && candidate.role && target.role !== candidate.role);
+  const roleMod = roleMismatch ? 1 - clamp(w.role_mismatch_penalty ?? 0.35, 0, 1) : 1;
   const adjustedScore = clamp(
-    baseWeight * contextMod * clutchMod * bigStageMod,
+    baseWeight * contextMod * clutchMod * bigStageMod * roleMod,
     0,
     1,
   );
@@ -692,6 +698,8 @@ export function adjustRecommendation(
     contextMod,
     clutchMod,
     bigStageMod,
+    roleMod,
+    roleMismatch,
     clutchFactor,
     bigStageIndex,
     adjustedScore,

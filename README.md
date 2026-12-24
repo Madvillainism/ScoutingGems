@@ -27,7 +27,7 @@ datos vive en el repositorio y regenera el JSON que consume la web.
 | **statsbombpy** | Descarga de eventos y partidos de StatsBomb Open Data |
 | **pandas** | Manipulación tabular de los datos de entrada |
 | **NumPy** | Álgebra de features y matrices de similitud |
-| **scikit-learn** | KMeans, GaussianMixture (3 componentes por macro-rol = 15 arquetipos), Silhouette, Davies-Bouldin y NMI |
+| **scikit-learn** | KMeans, GaussianMixture (3–4 componentes por macro-rol = 18 arquetipos), Silhouette, Davies-Bouldin y NMI |
 | **umap-learn** | Reducción de dimensionalidad a 2D de las proyecciones |
 | **NetworkX** | Grafo k-NN base y layout inicial |
 | **PyTorch + PyTorch Geometric** | GraphSAGE (`SAGEConv`) y LightGCN entrenados con link prediction / BPR |
@@ -75,8 +75,10 @@ datos vive en el repositorio y regenera el JSON que consume la web.
   - **Edad dinámica**: `date_of_birth` (AAAA-MM-DD), `age_source` y `age_confidence`;
     1.572 de 1.752 nodos con fecha válida (Wikidata, snapshot de Transfermarkt y coincidencia
     por orden de tokens confirmada por club o temporada reciente).
-  - **Arquetipos puros por rol**: GMM de 3 componentes por macro-rol (15 en total) con nombres
-    descriptivos en `archetype_id`, `archetype_label`, `archetype_mix` y `archetype_confidence`.
+  - **Arquetipos puros por rol**: GMM de 3 o 4 componentes según macro-rol (18 en total) con
+    nombres descriptivos en `archetype_id`, `archetype_label`, `archetype_mix` y
+    `archetype_confidence` (incluye *Lateral centrador*, *Interior creativo con llegada* y
+    *Delantero fuerte en aire*).
     Se conservan `cluster_id` / `cluster_label` originales para que `purity@5` siga siendo
     trazable frente a la segmentación de referencia.
   - **Constructor de arquetipo personalizado**: desplegable en el inspector que permite fijar
@@ -149,10 +151,10 @@ dimensiones en el grafo.
 
 | Modelo | Nombre visible | Qué compara | Grafo | Métrica principal |
 | --- | --- | --- | --- | --- |
-| `cosine_baseline` | Coseno · Métricas agregadas | Similitud coseno directa entre vectores de 10 métricas agregadas + 24 zonas. | k-NN jugador a jugador. | `purity@5`. |
-| `umap_clustering` | Coseno · UMAP 10D | Similitud coseno en el espacio latente UMAP de 10 dimensiones y partición KMeans. | Vecinos Top-K en el espacio reducido. | `purity@5` de la partición. |
-| `graphsage` | Coseno · GraphSAGE | Similitud coseno entre embeddings de 32 dimensiones aprendidos con dos capas SAGEConv y link prediction auto-supervisado desde el k-NN base. | k-NN jugador a jugador sobre embeddings. | `purity@5`. |
-| `lightgcn` | Coseno · LightGCN bipartito | Similitud coseno entre embeddings derivados de la co-ocurrencia ponderada jugador y característica. | Bipartito jugador↔(10 métricas y 24 zonas), tres capas de propagación simétrica y BPR. | `purity@5`. |
+| `cosine_baseline` | **Producción directa /90** | Compara la producción por 90' y las 24 zonas de acción del rol (coseno directo sobre 10 métricas). | k-NN jugador a jugador. | `purity@5`. |
+| `umap_clustering` | **Firmas tácticas comprimidas** | Agrupa perfiles de rol similares en un mapa táctico de 10 dimensiones (UMAP 10D + KMeans). | Vecinos Top-K en el espacio reducido. | `purity@5` de la partición. |
+| `graphsage` | **Estilo por vecindad deportiva** | Compara el comportamiento de un perfil frente a sus vecinos más parecidos en la red (embeddings SAGEConv de 32D con link prediction auto-supervisado). | k-NN jugador a jugador sobre embeddings. | `purity@5`. |
+| `lightgcn` | **Afinidad por rasgos compartidos** | Relaciona jugadores por las mismas métricas y zonas que destacan (co-ocurrencia ponderada en grafo bipartito, 3 capas y BPR). | Bipartito jugador↔(10 métricas y 24 zonas). | `purity@5`. |
 
 | Métrica | Qué mide |
 | --- | --- |
@@ -170,10 +172,11 @@ ni las 10 métricas de entrada de los cuatro modelos.
 
 ### Notas metodológicas
 
-- **Arquetipos**: cada macro-rol se modela con su propio GMM de 3 componentes sobre sus 6
-  métricas normalizadas (55 %) y 24 zonas espaciales (45 %). Las etiquetas son descriptivas y
-  los componentes no cruzan macro-roles; `archetype_mix` guarda como máximo los 2 componentes
-  con probabilidad ≥ 0,10 y `archetype_confidence` es la probabilidad del componente dominante.
+- **Arquetipos**: cada macro-rol se modela con su propio GMM de 3 o 4 componentes (según sus
+  descriptores; 18 arquetipos en total) sobre sus 6 métricas normalizadas (55 %) y 24 zonas
+  espaciales (45 %). Las etiquetas son descriptivas y los componentes no cruzan macro-roles;
+  `archetype_mix` guarda como máximo los 2 componentes con probabilidad ≥ 0,10 y
+  `archetype_confidence` es la probabilidad del componente dominante.
 - **Constructor de arquetipo personalizado**: para un macro-rol se fijan sus 6 ejes con valores
   0–100 (50 por defecto). Cada jugador del rol se normaliza con los bounds reales de la
   temporada y se calcula `afinidad = max(0, min(1, 1 − RMSE))` frente al vector objetivo; se
@@ -202,7 +205,11 @@ ni las 10 métricas de entrada de los cuatro modelos.
   (0,60 + 0,65 × TSI_rival + 0,25 × max(TSI_rival − TSI_propio, 0)) × (1 + bonus)`, con bonus
   de +0,12 en choques del top-8 y +0,10 entre equipos de la parte baja; se convierte en
   percentil global 0–1. `big_stage_index` es la media ponderada por minutos de ese percentil
-  (0–100). `clutch_factor = 1 + 0,20 × clip(z, −1,5, 1,5) × minutos_grandes/(minutos_grandes +
+  (0–100). El rendimiento de cada partido es `0,70 × impacto_rol + 0,30 × acciones_fuertes`,
+  donde `acciones_fuertes` es la media ponderada de xA, npxG, pases clave, remates a puerta,
+  pases progresivos, regates, entradas ganadas e intercepciones por 90' recortadas a 1.0 por su
+  cap; el detalle está en `clutch_components.strong_base_perf` / `strong_big_perf`.
+  `clutch_factor = 1 + 0,20 × clip(z, −1,5, 1,5) × minutos_grandes/(minutos_grandes +
   300)`, donde `z` es la desviación intra-rol del cociente entre rendimiento en partidos de
   importancia ≥ 0,70 y rendimiento base; sin muestra suficiente queda en 1,00.
 - **Reprocesamiento de edad y valor de mercado**: las búsquedas en Wikidata y en el snapshot de
@@ -219,12 +226,17 @@ ni las 10 métricas de entrada de los cuatro modelos.
   rival, por lo que no pueden identificar una final continental real.
 - **Reprocesamiento de los grafos (`adjusted_links`)**: para cada arista se calcula
   `peso_ajustado = clip(peso_base × (1 − 0,35 × |CAI_dest − CAI_orig|/100) × (1 + 0,06 ×
-  clip((CF_dest − 1)/0,25, −1, 1)) × (1 + 0,05 × clip((BSI_dest − 50)/50, −1, 1)), 0, 1)`.
+  clip((CF_dest − 1)/0,25, −1, 1)) × (1 + 0,05 × clip((BSI_dest − 50)/50, −1, 1)) ×
+  (1 − 0,35 × [macro_rol_distinto]), 0, 1)`.
   El CAI incorpora edad, valor de mercado, nivel de liga y TSI; el Clutch Factor y el Big Stage
-  Index ponderan el escenario del candidato. El visor usa `adjusted_links` para el encuadre del
-  nodo y las recomendaciones Top-5, mostrando siempre `links` como similitud base. Los enlaces
-  originales, las posiciones y las métricas de los cuatro modelos no cambian; las estadísticas
-  por modelo están en `meta.graph_reprocessing.per_model`.
+  Index ponderan el escenario del candidato; la penalización `role_mismatch_penalty` reduce a
+  ×0,65 las aristas entre macro-roles distintos (etiqueta «OTRO ROL»). El visor usa
+  `adjusted_links` para el encuadre del nodo y las recomendaciones Top-5, mostrando siempre
+  `links` como similitud base. Los enlaces originales, las posiciones y las métricas de los
+  cuatro modelos no cambian; las estadísticas por modelo están en `meta.graph_reprocessing.per_model`.
+  Caso de regresión: Jude Bellingham vs Igor Thiago (roles distintos) pasa de 0,939 a 0,612 en
+  LightGCN y sale del podio; Lamine Yamal vs Cristian Carracedo (mismo rol) conserva la brecha
+  de CAI (+40,3) sin penalización de rol.
 - **Ajuste de recomendaciones y proyección**: la proyección usa el mismo CAI y los modificadores
   de Clutch y Big Stage. Los pesos son una elección de diseño heurística y transparente, no
   aprendida; el ajuste evita equiparar perfiles de niveles competitivos muy distintos.
@@ -238,7 +250,7 @@ ni las 10 métricas de entrada de los cuatro modelos.
 | `npm run build` | Compila a `dist/` |
 | `npm run preview` | Previsualiza el build |
 | `npm run check` | `astro check` (TypeScript) |
-| `npm test` | `vitest run`: tests del constructor de arquetipo, ayuda, grafo reprocesado e integridad de datos (20 tests) |
+| `npm test` | `vitest run`: tests del constructor de arquetipo, ayuda, grafo reprocesado, regresiones y integridad de datos (25 tests) |
 
 Regeneración del dataset histórico:
 

@@ -73,8 +73,10 @@ const top5ChangedPct = reprocessValues.length
               CF = 1 + 0,20 × clip(z, −1,5, 1,5) × min_grandes / (min_grandes + 300)
             </p>
             <p class="mt-1 text-[10px] text-slate-500">
-              ratio = rendimiento en partidos grandes / rendimiento base; z = desviación de ese ratio frente
-              a los jugadores del mismo macro-rol con al menos 90 minutos en partidos grandes.
+              rendimiento_partido = 0,70 × impacto del rol + 0,30 × acciones fuertes (xA, npxG,
+              pases clave, remates a puerta, pases progresivos, regates, entradas e intercepciones
+              por 90', normalizadas por su cap); ratio = rendimiento en partidos grandes / rendimiento
+              base; z = desviación intra-rol con al menos 90 minutos en partidos grandes.
             </p>
           </div>
           <ul class="mt-3 space-y-1.5 text-[11px] text-slate-400">
@@ -118,8 +120,9 @@ const top5ChangedPct = reprocessValues.length
             <li>
               <strong class="text-slate-300">Recomendaciones Top-5:</strong> se leen de los grafos
               reprocesados (<code>adjusted_links</code>), donde la similitud base se multiplica por un ajuste de
-              contexto (CAI: edad, valor de mercado, liga y TSI), por el Clutch Factor y por el Big
-              Stage Index. La similitud original se sigue mostrando como «Base».
+              contexto (CAI: edad, valor de mercado, liga y TSI), por el Clutch Factor, por el Big
+              Stage Index y por ×0,65 si el macro-rol del candidato es distinto. La similitud original
+              se sigue mostrando como «Base».
             </li>
             <li>
               <strong class="text-slate-300">Proyección a 3 años:</strong> el índice actual y su desglose

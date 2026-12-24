@@ -24,7 +24,8 @@ function expectedAdjustedWeight(sourceId: number, targetId: number, base: number
     1 +
     weights.big_stage_weight *
       Math.max(-1, Math.min(1, (target.big_stage_index! - weights.big_stage_reference) / weights.big_stage_reference));
-  return Math.max(0, Math.min(1, base * contextMod * clutchMod * stageMod));
+  const roleMod = source.role !== target.role ? 1 - (weights.role_mismatch_penalty ?? 0.35) : 1;
+  return Math.max(0, Math.min(1, base * contextMod * clutchMod * stageMod * roleMod));
 }
 
 function baseTop5(model: ModelKey, playerId: number): number[] {
@@ -124,6 +125,92 @@ describe("Reprocesamiento de los scouting graphs", () => {
     expect(strong.clutchMod).toBeGreaterThan(1);
     expect(weak.clutchMod).toBeLessThan(1);
     expect(strong.bigStageMod).toBeGreaterThan(weak.bigStageMod);
+    expect(strong.roleMismatch).toBe(false);
+    expect(strong.roleMod).toBe(1);
+  });
+
+  it("penaliza el cruce de macro-rol: regresión Jude Bellingham vs Igor Thiago", () => {
+    const bellingham = data.nodes.find((n) => n.name === "Jude Bellingham")!;
+    const thiago = data.nodes.find((n) => n.name === "Igor Thiago")!;
+    expect(bellingham.role).not.toBe(thiago.role);
+    const cross = adjustRecommendation(bellingham, thiago, 1.0, weights);
+    expect(cross.roleMismatch).toBe(true);
+    expect(cross.roleMod).toBeCloseTo(1 - weights.role_mismatch_penalty, 5);
+    expect(cross.adjustedScore).toBeLessThan(0.65);
+
+    // En LightGCN la arista base saturated a 1,0 se degrada con la penalización de rol.
+    const lightgcn = data.models.lightgcn;
+    const pair = lightgcn.links.find(
+      (l) => (l.source === bellingham.id && l.target === thiago.id) ||
+        (l.target === bellingham.id && l.source === thiago.id),
+    );
+    expect(pair).toBeDefined();
+    const adjustedPair = lightgcn.adjusted_links![lightgcn.links.indexOf(pair!)];
+    expect(adjustedPair.weight).toBeLessThanOrEqual(0.65);
+    const top5 = adjustedRecommendations(data, "lightgcn", bellingham.id, 5);
+    expect(top5.slice(0, 3).map((r) => r.other)).not.toContain(thiago.id);
+    expect(top5.filter((r) => r.roleMismatch).length).toBeLessThanOrEqual(2);
+  });
+
+  it("regresión Lamine Yamal vs Cristian Carracedo: mismo rol, brecha de CAI y Clutch", () => {
+    const yamal = data.nodes.find((n) => n.name === "Lamine Yamal")!;
+    const carracedo = data.nodes.find((n) => n.name === "Cristian Carracedo")!;
+    expect(yamal.role).toBe(carracedo.role);
+    expect(yamal.context_adjusted_index!).toBeGreaterThan(carracedo.context_adjusted_index! + 35);
+
+    const direct = adjustRecommendation(yamal, carracedo, 1.0, weights);
+    expect(direct.roleMismatch).toBe(false);
+    expect(direct.roleMod).toBe(1);
+    expect(direct.contextGap).toBeCloseTo(
+      carracedo.context_adjusted_index! - yamal.context_adjusted_index!,
+      1,
+    );
+    expect(direct.contextMod).toBeLessThan(0.9);
+    expect(direct.clutchFactor).toBe(1); // sin muestra de partidos grandes
+    expect(direct.bigStageMod).toBeLessThan(1); // BSI 27,7 < 50
+
+    for (const key of modelKeys) {
+      const recs = adjustedRecommendations(data, key, yamal.id, 5);
+      const carracedoRec = recs.find((r) => r.other === carracedo.id);
+      const baseNeighbor = neighborsOf(data, key, yamal.id).find((r) => r.other === carracedo.id);
+      if (baseNeighbor && carracedoRec) {
+        expect(carracedoRec.roleMismatch).toBe(false);
+        expect(carracedoRec.adjustedScore).toBeLessThan(carracedoRec.baseWeight);
+        expect(carracedoRec.contextMod).toBeCloseTo(direct.contextMod, 5);
+      }
+    }
+  });
+
+  it("el Clutch Factor pondera acciones fuertes (xA, npxG, pases clave) además de los minutos", () => {
+    const clutchMethod = data.meta.clutch_method!;
+    expect(clutchMethod.match_performance_formula).toContain("0.70");
+    expect(clutchMethod.match_performance_formula).toContain("0.30");
+    expect(clutchMethod.strong_action_weights).toHaveProperty("xa");
+    expect(clutchMethod.strong_action_weights).toHaveProperty("np_xg");
+    expect(clutchMethod.strong_action_weights).toHaveProperty("key_passes");
+    expect(clutchMethod.strong_action_share).toBe(0.3);
+    for (const node of data.nodes) {
+      const comp = node.clutch_components!;
+      expect(comp.strong_action_share).toBe(0.3);
+      expect(comp.strong_base_perf).toBeGreaterThanOrEqual(0);
+      expect(comp.strong_base_perf).toBeLessThanOrEqual(1);
+      if (comp.big_minutes > 0) {
+        expect(comp.strong_big_perf).toBeGreaterThanOrEqual(0);
+        expect(comp.strong_big_perf).toBeLessThanOrEqual(1);
+      } else {
+        expect(comp.strong_big_perf).toBeNull();
+      }
+    }
+  });
+
+  it("los modelos tienen nombres deportivos y subtítulos trazables", () => {
+    expect(data.models.cosine_baseline.label).toBe("Producción directa /90");
+    expect(data.models.umap_clustering.label).toBe("Firmas tácticas comprimidas");
+    expect(data.models.graphsage.label).toBe("Estilo por vecindad deportiva");
+    expect(data.models.lightgcn.label).toBe("Afinidad por rasgos compartidos");
+    for (const key of modelKeys) {
+      expect(data.models[key].subtitle).toBeTruthy();
+    }
   });
 
   it("Aston Villa sustituye a PSG en los estilos tácticos populares", () => {

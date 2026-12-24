@@ -18,6 +18,8 @@ describe("Sección AYUDA y capas aditivas en la interfaz", () => {
     expect(help).toContain("min_grandes");
     expect(help).toContain("Límite importante");
     expect(help).toContain("adjusted_links");
+    expect(help).toContain("acciones fuertes");
+    expect(help).toContain("×0,65");
     expect(help).toContain("meta.enrichment");
   });
 

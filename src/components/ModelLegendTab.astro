@@ -139,8 +139,9 @@
         devuelven similitud coseno. Las estadísticas ampliadas, la edad, los estilos, el CAI, el
         Clutch Factor y el Big Stage Index son capas aditivas: no alteran <code>links</code>, las
         posiciones ni las métricas de los modelos base. El grafo se reprocesa en
-        <code>adjusted_links</code> con CAI, Clutch y Big Stage para ordenar las recomendaciones y
-        el foco del visor, y los mismos factores entran en la proyección.
+        <code>adjusted_links</code> con CAI, Clutch, Big Stage y penalización por macro-rol distinto
+        (×0,65) para ordenar las recomendaciones y el foco del visor, y los mismos factores entran
+        en la proyección.
       </p>`;
   }
 
