@@ -3,29 +3,46 @@ import graphData from "../data/scouting_graph_data.json";
 const roles = (graphData.meta?.roles ?? []) as string[];
 ---
 
-<details class="group mt-5 border-t border-slate-800 pt-4">
+<details class="group mt-5 border-t border-slate-800 pt-4" id="archetype-creator">
   <summary class="cursor-pointer text-xs uppercase tracking-wider text-slate-400 font-semibold list-none flex items-center justify-between">
-    Constructor de arquetipo personalizado
+    Creador de arquetipos personalizados (guardado local)
     <span class="text-slate-500 group-open:rotate-180 transition-transform">▾</span>
   </summary>
   <div class="mt-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3">
     <p class="text-[11px] text-slate-400">
-      Ajusta los ejes del macro-rol para definir un perfil objetivo. La afinidad se calcula con las
-      6 métricas /90 normalizadas del rol (distancia euclídea media) y no modifica los modelos del grafo.
+      Ajusta 14 métricas /90 para definir un perfil objetivo, ponle un nombre y guárdalo en tu navegador
+      (<code>localStorage</code>). La afinidad es <code>1 − RMSE</code> sobre los bounds reales de la
+      temporada y no modifica los modelos del grafo.
     </p>
-    <div class="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-4 mt-3">
+    <div class="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4 mt-3">
       <div class="space-y-2">
-        <label for="builder-role" class="text-[11px] text-slate-400">Macro-rol del arquetipo</label>
-        <select id="builder-role" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+        <label for="builder-name" class="text-[11px] text-slate-400">Nombre del arquetipo</label>
+        <input
+          id="builder-name"
+          type="text"
+          maxlength="60"
+          placeholder="Ej. Cazador de área"
+          class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"
+        />
+        <label for="builder-role" class="text-[11px] text-slate-400">Ámbito del perfil</label>
+        <select id="builder-role" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs">
+          <option value="ALL">Todos los macro-roles</option>
           {roles.map((role) => <option value={role}>{role}</option>)}
         </select>
-        <div class="flex flex-wrap gap-2 pt-1">
+        <div class="flex flex-wrap gap-1.5 pt-1">
           <button
             id="builder-search"
             type="button"
             class="bg-[#670E36] hover:bg-[#7a1a42] text-white text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
           >
-            Buscar perfiles similares
+            Buscar perfiles
+          </button>
+          <button
+            id="builder-save"
+            type="button"
+            class="bg-[#95BFE5] hover:bg-[#7fb0db] text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+          >
+            Guardar
           </button>
           <button
             id="builder-reset"
@@ -35,65 +52,87 @@ const roles = (graphData.meta?.roles ?? []) as string[];
             Restablecer
           </button>
         </div>
+        <button
+          id="builder-preset-area"
+          type="button"
+          class="w-full text-[10px] text-[#F77F00] hover:text-[#95BFE5] underline underline-offset-2 cursor-pointer text-left"
+        >
+          Cargar ejemplo «Cazador de área»
+        </button>
         <div class="pt-1">
           <p class="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5">Perfiles más afines</p>
           <div id="builder-results" class="space-y-1.5"></div>
         </div>
       </div>
-      <div id="builder-axes" class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5"></div>
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-[10px] uppercase tracking-wider text-slate-500">Ejes de ajuste (14)</span>
+          <span id="builder-saved-count" class="text-[10px] text-slate-500"></span>
+        </div>
+        <div id="builder-axes" class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2"></div>
+        <div class="mt-4 border-t border-slate-800 pt-3">
+          <p class="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5">
+            Arquetipos guardados en este navegador
+          </p>
+          <div id="builder-saved" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
     </div>
   </div>
 </details>
 
 <script>
-  import { archetypeAxesFor, rankArchetypeMatches } from "../lib/archetypeBuilder";
-  import { archetypeLabelFor, escapeHtml, loadData, METRIC_LABELS } from "../lib/data";
+  import {
+    BUILDER_METRICS,
+    CUSTOM_ARCHETYPES_STORAGE_KEY,
+    loadSavedArchetypes,
+    rankArchetypeMatches,
+    saveCustomArchetypes,
+    type SavedArchetype,
+  } from "../lib/archetypeBuilder";
+  import { archetypeLabelFor, escapeHtml, loadData } from "../lib/data";
   import { scoutingState } from "../lib/scoutingState";
 
   const data = loadData();
   const roles = data.meta.roles;
+  const nameInput = document.getElementById("builder-name") as HTMLInputElement;
   const roleSelect = document.getElementById("builder-role") as HTMLSelectElement;
   const axesEl = document.getElementById("builder-axes")!;
   const resultsEl = document.getElementById("builder-results")!;
+  const savedEl = document.getElementById("builder-saved")!;
+  const savedCountEl = document.getElementById("builder-saved-count")!;
   const searchBtn = document.getElementById("builder-search") as HTMLButtonElement;
+  const saveBtn = document.getElementById("builder-save") as HTMLButtonElement;
   const resetBtn = document.getElementById("builder-reset") as HTMLButtonElement;
+  const presetBtn = document.getElementById("builder-preset-area") as HTMLButtonElement;
 
-  const initialRole = scoutingState.get("roleFilter");
-  if (initialRole !== "ALL" && roles.includes(initialRole)) roleSelect.value = initialRole;
   let targetValues: Record<string, number> = {};
-  let currentRole = roleSelect.value;
-
-  function axesFor(role: string): string[] {
-    return archetypeAxesFor(role);
-  }
-
-  function renderSliderRow(key: string): string {
-    const label = escapeHtml(METRIC_LABELS[key] ?? key);
-    const value = targetValues[key] ?? 50;
-    return `
-      <div>
-        <div class="flex justify-between items-baseline text-[11px]">
-          <label class="text-slate-300" for="builder-axis-${key}">${label}</label>
-          <span class="font-mono text-[#95BFE5]" data-axis-value="${key}">${value}</span>
-        </div>
-        <input
-          id="builder-axis-${key}"
-          type="range"
-          min="0"
-          max="100"
-          step="5"
-          value="${value}"
-          data-builder-axis="${key}"
-          class="w-full mt-1 accent-[#F77F00] cursor-pointer"
-        />
-      </div>`;
-  }
+  let saved = loadSavedArchetypes(undefined, roles);
+  const defaultTargets = () =>
+    Object.fromEntries(BUILDER_METRICS.map((metric) => [metric.key, 50]));
+  targetValues = defaultTargets();
 
   function renderAxes() {
-    currentRole = roleSelect.value;
-    const axes = axesFor(currentRole);
-    axesEl.innerHTML = axes.map(renderSliderRow).join("") ||
-      '<p class="text-xs italic text-slate-500">Sin ejes configurados para este rol.</p>';
+    axesEl.innerHTML = BUILDER_METRICS.map((metric) => {
+      const value = targetValues[metric.key] ?? 50;
+      return `
+        <div>
+          <div class="flex justify-between items-baseline text-[11px]">
+            <label class="text-slate-300" for="builder-axis-${metric.key}">${escapeHtml(metric.label)}</label>
+            <span class="font-mono text-[#95BFE5]" data-axis-value="${metric.key}">${value}</span>
+          </div>
+          <input
+            id="builder-axis-${metric.key}"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value="${value}"
+            data-builder-axis="${metric.key}"
+            class="w-full mt-1 accent-[#F77F00] cursor-pointer"
+          />
+        </div>`;
+    }).join("");
     axesEl.querySelectorAll<HTMLInputElement>("[data-builder-axis]").forEach((input) => {
       input.addEventListener("input", () => {
         const key = input.dataset.builderAxis!;
@@ -106,13 +145,7 @@ const roles = (graphData.meta?.roles ?? []) as string[];
   }
 
   function renderResults() {
-    const axes = axesFor(currentRole);
-    if (!axes.length) {
-      resultsEl.innerHTML = '<p class="text-[11px] italic text-slate-500">Sin resultados.</p>';
-      return;
-    }
-    const ranked = rankArchetypeMatches(data, currentRole, targetValues, 5);
-
+    const ranked = rankArchetypeMatches(data, roleSelect.value, targetValues, 5, BUILDER_METRICS);
     resultsEl.innerHTML = ranked
       .map(
         ({ node, affinity }) => `
@@ -139,24 +172,107 @@ const roles = (graphData.meta?.roles ?? []) as string[];
     });
   }
 
-  function resetTargets() {
-    targetValues = {};
-    const axes = axesFor(roleSelect.value);
-    axes.forEach((key) => {
-      targetValues[key] = 50;
+  function renderSaved() {
+    savedCountEl.textContent = `${saved.length} guardado${saved.length === 1 ? "" : "s"}`;
+    savedEl.innerHTML = saved.length
+      ? saved
+          .map(
+            (item) => `
+        <span class="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-950/70 px-2 py-1 text-[10px]">
+          <button type="button" data-builder-load="${escapeHtml(item.id)}" class="text-slate-200 hover:text-[#95BFE5] cursor-pointer" title="Aplicar arquetipo">
+            ${escapeHtml(item.name)} <span class="text-slate-500">· ${item.role === "ALL" ? "Todos" : escapeHtml(item.role)}</span>
+          </button>
+          <button type="button" data-builder-delete="${escapeHtml(item.id)}" class="text-slate-500 hover:text-rose-400 cursor-pointer" title="Eliminar arquetipo">×</button>
+        </span>`,
+          )
+          .join("")
+      : '<span class="text-[10px] italic text-slate-500">Aún no hay arquetipos guardados.</span>';
+
+    savedEl.querySelectorAll<HTMLButtonElement>("[data-builder-load]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const item = saved.find((s) => s.id === button.dataset.builderLoad);
+        if (!item) return;
+        nameInput.value = item.name;
+        roleSelect.value = item.role;
+        targetValues = { ...defaultTargets(), ...item.targets };
+        renderAxes();
+        renderResults();
+      });
     });
+    savedEl.querySelectorAll<HTMLButtonElement>("[data-builder-delete]").forEach((button) => {
+      button.addEventListener("click", () => {
+        saved = saved.filter((s) => s.id !== button.dataset.builderDelete);
+        saveCustomArchetypes(saved);
+        renderSaved();
+      });
+    });
+  }
+
+  function applyTargets(values: Record<string, number>, name?: string) {
+    targetValues = { ...defaultTargets(), ...values };
+    if (name) nameInput.value = name;
     renderAxes();
     renderResults();
   }
 
+  saveBtn.addEventListener("click", () => {
+    const name = nameInput.value.trim().slice(0, 60);
+    if (!name) {
+      nameInput.focus();
+      return;
+    }
+    const now = new Date().toISOString();
+    const existing = saved.find((s) => s.name.toLowerCase() === name.toLowerCase());
+    const item: SavedArchetype = {
+      id: existing?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name,
+      role: roleSelect.value,
+      targets: { ...targetValues },
+      createdAt: existing?.createdAt ?? now,
+    };
+    saved = existing
+      ? saved.map((s) => (s.id === existing.id ? item : s))
+      : [item, ...saved];
+    saveCustomArchetypes(saved);
+    renderSaved();
+  });
+
+  presetBtn.addEventListener("click", () => {
+    roleSelect.value = "ALL";
+    applyTargets({
+      shots_p90: 100,
+      shots_on_target: 100,
+      xg_p90: 100,
+      np_xg: 95,
+      final_third_passes_p90: 85,
+      key_passes: 60,
+      dribbles_completed: 60,
+      progressive_passes: 55,
+      xa: 45,
+      passes_completed: 45,
+      tackles_won: 20,
+      interceptions: 15,
+      clearances: 10,
+      progressive_carries_p90: 50,
+    }, "Cazador de área");
+  });
+
   roleSelect.addEventListener("change", () => {
-    targetValues = {};
-    renderAxes();
     renderResults();
   });
   searchBtn.addEventListener("click", renderResults);
-  resetBtn.addEventListener("click", resetTargets);
+  resetBtn.addEventListener("click", () => {
+    applyTargets(defaultTargets());
+    nameInput.value = "";
+  });
 
   renderAxes();
   renderResults();
+  renderSaved();
+  window.addEventListener("storage", (event) => {
+    if (event.key === CUSTOM_ARCHETYPES_STORAGE_KEY) {
+      saved = loadSavedArchetypes(undefined, roles);
+      renderSaved();
+    }
+  });
 </script>

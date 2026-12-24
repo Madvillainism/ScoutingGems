@@ -81,11 +81,15 @@ datos vive en el repositorio y regenera el JSON que consume la web.
     *Delantero fuerte en aire*).
     Se conservan `cluster_id` / `cluster_label` originales para que `purity@5` siga siendo
     trazable frente a la segmentación de referencia.
-  - **Constructor de arquetipo personalizado**: desplegable en el inspector que permite fijar
-    los 6 ejes del macro-rol con sliders 0–100 y devuelve los 5 perfiles más afines del mismo
-    rol. La afinidad es `1 − RMSE` entre el vector normalizado del jugador y el objetivo. No
-    modifica los modelos del grafo; la lógica vive en `src/lib/archetypeBuilder.ts` y está
-    cubierta por tests en `tests/`.
+  - **Constructor de arquetipo personalizado**: desplegable en el inspector con **14 métricas /90**
+    (10 bases + remates, xG, conducciones progresivas y pases al último tercio), sliders 0–100,
+    búsqueda por macro-rol o global, nombre libre y guardado local en `localStorage`
+    (`scouting-custom-archetypes`). Incluye el ejemplo «Cazador de área»; la afinidad es
+    `1 − RMSE` entre el vector normalizado del jugador y el objetivo. No modifica los modelos del
+    grafo; la lógica vive en `src/lib/archetypeBuilder.ts` y está cubierta por tests en `tests/`.
+  - **Mapas de calor 3×3**: `origin_grid_pct` y `target_grid_pct` guardan 9 porcentajes reales
+    (3 tercios × 3 bandas verticales) calculados sobre las coordenadas del eventing 2025/26,
+    con Cabecera *Defensive Third · Middle Third · Final Third* y porcentaje exacto por celda.
   - **Estadísticas ampliadas**: 29 métricas de eventing 2025/26 en `display_stats` (goles,
     asistencias, xG, npxG, xA, pases, progresión, centros, regates, defensa, etc.),
     paginadas en el inspector y ausentes de los 4 modelos de similitud.
@@ -140,6 +144,10 @@ datos vive en el repositorio y regenera el JSON que consume la web.
    reprocesamiento de los cuatro grafos (`adjusted_links`) con edad, valor de mercado, CAI,
    Clutch Factor y Big Stage Index, y ampliación de la batería de tests a todas las capas
    aditivas y al grafo reprocesado.
+9. **Fase 9**: penalización por macro-rol distinto (`role_mismatch_penalty`), Clutch ponderado
+   por acciones fuertes (xA, npxG, pases clave…), nombres deportivos de los modelos, corrección
+   de rol y arquetipo por posición real, creador de arquetipos con 14 métricas y guardado en
+   `localStorage`, y mapas de calor 3×3 con porcentajes exactos de origen y destino.
 
 ## Modelos y métricas
 
@@ -172,16 +180,26 @@ ni las 10 métricas de entrada de los cuatro modelos.
 
 ### Notas metodológicas
 
-- **Arquetipos**: cada macro-rol se modela con su propio GMM de 3 o 4 componentes (según sus
-  descriptores; 18 arquetipos en total) sobre sus 6 métricas normalizadas (55 %) y 24 zonas
-  espaciales (45 %). Las etiquetas son descriptivas y los componentes no cruzan macro-roles;
-  `archetype_mix` guarda como máximo los 2 componentes con probabilidad ≥ 0,10 y
-  `archetype_confidence` es la probabilidad del componente dominante.
-- **Constructor de arquetipo personalizado**: para un macro-rol se fijan sus 6 ejes con valores
-  0–100 (50 por defecto). Cada jugador del rol se normaliza con los bounds reales de la
-  temporada y se calcula `afinidad = max(0, min(1, 1 − RMSE))` frente al vector objetivo; se
-  muestran los 5 jugadores con mayor afinidad. Es una herramienta de consulta aditiva: no
-  reentrena ni altera `links`, `positions` ni las métricas de los modelos base.
+- **Arquetipos y corrección por posición real**: cada macro-rol se modela con su propio GMM de
+  3 o 4 componentes (18 arquetipos) sobre sus 6 métricas normalizadas (55 %) y la rejilla 3×3
+  real de origen+destino (45 %). La asignación de nombres usa z-scores intra-rol de estadísticas
+  y de zona (`ARCHETYPE_DESCRIPTOR_SCORES` en `src/data/enrich_2526_roadmap.py`), con pesos
+  negativos para evitar que un perfil ofensivo reciba etiquetas defensivas. Además, los jugadores
+  con posición nominal «Central Midfielder» que juegan arriba (ataque ≥ 0,8, ataque ≥ 1,25 ×
+  defensa y ≥ 30 % en el último tercio) se reclasifican a `Attacking Midfielder / Winger`,
+  conservando `position`, `role_nominal` y `role_adjustment_reason` (p. ej. Phil Foden y Arda
+  Güler dejan de aparecer como «Mediocentro de contención»). `archetype_mix` guarda como máximo
+  los 2 componentes con probabilidad ≥ 0,10. Ver `meta.role_assignment`.
+- **Constructor de arquetipo personalizado**: 14 ejes 0–100 (50 por defecto), uno por métrica
+  /90 relevante, normalizados con los bounds reales del dataset; afinidad `1 − RMSE`; los 5
+  perfiles más afines se pueden seleccionar y los arquetipos con nombre propio se guardan,
+  aplican y borran en `localStorage` (`scouting-custom-archetypes`). Es una herramienta aditiva:
+  no reentrena ni altera `links`, `positions` ni las métricas de los modelos base.
+- **Mapas de calor 3×3**: siguen la división `Defensive Third · Middle Third · Final Third`
+  con 3 bandas verticales y muestran el porcentaje exacto de origen de acción y de destino de
+  pase sobre el total del jugador (suma ≈ 100 %), sin difuminado. El diferencial 1v1 muestra
+  puntos de diferencia A−B. Las firmas heredadas 4×3 (`origin_z`/`target_z`) se conservan para
+  los modelos base; los nuevos campos son aditivos (`meta.spatial_grid`).
 - **Ayuda en la interfaz**: las páginas principal, `/fase4/` y `/scouting/` incluyen un
   desplegable **AYUDA** con la explicación del Clutch Factor y del Big Stage Index, la fórmula
   de importancia de partido, dónde se utilizan y sus limitaciones, además de la cobertura actual
@@ -250,7 +268,7 @@ ni las 10 métricas de entrada de los cuatro modelos.
 | `npm run build` | Compila a `dist/` |
 | `npm run preview` | Previsualiza el build |
 | `npm run check` | `astro check` (TypeScript) |
-| `npm test` | `vitest run`: tests del constructor de arquetipo, ayuda, grafo reprocesado, regresiones y integridad de datos (25 tests) |
+| `npm test` | `vitest run`: tests del constructor de arquetipo, ayuda, grafo reprocesado, regresiones y integridad de datos (30 tests) |
 
 Regeneración del dataset histórico:
 

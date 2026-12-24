@@ -4,8 +4,14 @@ import {
   archetypeAffinity,
   archetypeAxesFor,
   archetypeTargetVector,
+  BUILDER_METRICS,
+  CUSTOM_ARCHETYPES_STORAGE_KEY,
+  loadSavedArchetypes,
+  normalizeBuilderMetric,
   normalizeTargetValue,
   rankArchetypeMatches,
+  saveCustomArchetypes,
+  validateSavedArchetype,
 } from "../src/lib/archetypeBuilder";
 import { METRIC_LABELS, normalizeLiveMetric, ROLE_AXES_LIVE } from "../src/lib/data";
 import type { ScoutingData } from "../src/types/scouting";
@@ -71,7 +77,7 @@ describe("Constructor de arquetipo personalizado", () => {
 
   it("un objetivo calibrado con el perfil real de un jugador lo sitúa en la cima", () => {
     const role = "Defensive/Central Midfielder";
-    const targetNode = data.nodes.find((node) => node.name === "Pedri");
+    const targetNode = data.nodes.find((node) => node.name === "Rodri");
     expect(targetNode).toBeDefined();
     expect(targetNode!.role).toBe(role);
 
@@ -98,6 +104,87 @@ describe("Constructor de arquetipo personalizado", () => {
     expect(high[0].affinity).toBeGreaterThan(high[4].affinity);
     const neutral = rankArchetypeMatches(data, role, {}, 5);
     expect(neutral).toHaveLength(5);
+  });
+
+  it("el creador ofrece al menos 10 métricas y normaliza métricas base y ampliadas", () => {
+    expect(BUILDER_METRICS.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(BUILDER_METRICS.map((m) => m.key)).size).toBe(BUILDER_METRICS.length);
+    const node = data.nodes.find((n) => n.name === "Erling Haaland") ?? data.nodes[0];
+    for (const metric of BUILDER_METRICS) {
+      const value = normalizeBuilderMetric(data, node, metric);
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("un arquetipo «Cazador de área» prioriza delanteros con alto remate y xG", () => {
+    const targets = Object.fromEntries(BUILDER_METRICS.map((m) => [m.key, 20]));
+    for (const key of ["shots_p90", "shots_on_target", "xg_p90", "np_xg", "final_third_passes_p90"]) {
+      targets[key] = 100;
+    }
+    const ranked = rankArchetypeMatches(data, "ALL", targets, 10, BUILDER_METRICS);
+    expect(ranked).toHaveLength(10);
+    const top5 = ranked.slice(0, 5);
+    expect(top5.every((r) => r.node.display_stats && (r.node.display_stats.shots_p90 ?? 0) > 2)).toBe(true);
+    expect(top5.map((r) => r.node.role)).toContain("Forward");
+    for (let i = 1; i < ranked.length; i += 1) {
+      expect(ranked[i - 1].affinity).toBeGreaterThanOrEqual(ranked[i].affinity);
+    }
+  });
+
+  it("guarda, valida y recupera arquetipos con nombre propio en localStorage", () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+    };
+    const targets = Object.fromEntries(BUILDER_METRICS.map((m) => [m.key, 50]));
+    targets.shots_p90 = 100;
+    targets.xg_p90 = 95;
+    const item = validateSavedArchetype(
+      { name: "  Cazador de área  ", role: "ALL", targets, createdAt: "2026-12-24T00:00:00Z" },
+      data.meta.roles,
+    );
+    expect(item).not.toBeNull();
+    expect(item!.name).toBe("Cazador de área");
+    expect(item!.targets.shots_p90).toBe(100);
+    expect(item!.targets.xg_p90).toBe(95);
+    expect(validateSavedArchetype({ name: "   " })).toBeNull();
+
+    saveCustomArchetypes([item!], storage);
+    expect(store.has(CUSTOM_ARCHETYPES_STORAGE_KEY)).toBe(true);
+    const loaded = loadSavedArchetypes(storage, data.meta.roles);
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].name).toBe("Cazador de área");
+    expect(loaded[0].targets).toEqual(item!.targets);
+
+    store.set(CUSTOM_ARCHETYPES_STORAGE_KEY, "{malformed");
+    expect(loadSavedArchetypes(storage, data.meta.roles)).toEqual([]);
+  });
+
+  it("Foden y Güler no quedan como mediocentro de contención ni en rol defensivo", () => {
+    for (const name of ["Phil Foden", "Arda Guler"]) {
+      const node = data.nodes.find((n) => n.name === name)!;
+      expect(node.role).toBe("Attacking Midfielder / Winger");
+      expect(node.role_nominal).toBe("Defensive/Central Midfielder");
+      expect(node.role_adjusted).toBe(true);
+      expect(node.archetype_label).not.toBe("Mediocentro de contención");
+      expect(node.archetype_role).toBe("Attacking Midfielder / Winger");
+    }
+  });
+
+  it("los mapas de calor guardan porcentajes 3×3 reales que suman ~100%", () => {
+    const gridMeta = data.meta.spatial_grid!;
+    expect(gridMeta.columns).toEqual(["Defensive Third", "Middle Third", "Final Third"]);
+    expect(gridMeta.fields).toEqual(["origin_grid_pct", "target_grid_pct"]);
+    for (const node of data.nodes) {
+      const origin = (node as unknown as Record<string, unknown>).origin_grid_pct as number[] | undefined;
+      const target = (node as unknown as Record<string, unknown>).target_grid_pct as number[] | undefined;
+      expect(origin).toHaveLength(9);
+      expect(target).toHaveLength(9);
+      expect(Math.abs(origin!.reduce((a, b) => a + b, 0) - 100)).toBeLessThan(1);
+      expect(Math.abs(target!.reduce((a, b) => a + b, 0) - 100)).toBeLessThan(1);
+    }
   });
 
   it("los campos de arquetipo del dataset son coherentes para todos los nodos", () => {

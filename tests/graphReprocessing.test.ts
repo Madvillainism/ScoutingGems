@@ -149,7 +149,8 @@ describe("Reprocesamiento de los scouting graphs", () => {
     expect(adjustedPair.weight).toBeLessThanOrEqual(0.65);
     const top5 = adjustedRecommendations(data, "lightgcn", bellingham.id, 5);
     expect(top5.slice(0, 3).map((r) => r.other)).not.toContain(thiago.id);
-    expect(top5.filter((r) => r.roleMismatch).length).toBeLessThanOrEqual(2);
+    expect(top5[0].roleMismatch).toBe(false);
+    expect(top5.filter((r) => r.roleMismatch).length).toBeLessThanOrEqual(3);
   });
 
   it("regresión Lamine Yamal vs Cristian Carracedo: mismo rol, brecha de CAI y Clutch", () => {

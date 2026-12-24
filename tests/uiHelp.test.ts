@@ -31,7 +31,11 @@ describe("Sección AYUDA y capas aditivas en la interfaz", () => {
     }
     const builder = read("src/components/ArchetypeBuilder.astro");
     expect(builder).toContain('from "../lib/archetypeBuilder"');
+    expect(builder).toContain("BUILDER_METRICS");
     expect(builder).toContain("rankArchetypeMatches");
+    expect(builder).toContain("CUSTOM_ARCHETYPES_STORAGE_KEY");
+    expect(builder).toContain('id="builder-name"');
+    expect(builder).toContain('id="builder-save"');
     expect(builder).toContain("data-builder-player");
     expect(read("src/components/ModelSwitcherHUD.astro")).toContain("ArchetypeBuilder");
   });
@@ -39,6 +43,10 @@ describe("Sección AYUDA y capas aditivas en la interfaz", () => {
   it("el HUD, el glosario y el visor reflejan el grafo reprocesado", () => {
     expect(read("src/components/ModelSwitcherHUD.astro")).toContain("grafo reprocesado");
     expect(read("src/components/ModelLegendTab.astro")).toContain("adjusted_links");
+    const inspector = read("src/components/PlayerInspector.astro");
+    expect(inspector).toContain("Defensive Third");
+    expect(inspector).toContain("origin_grid_pct");
+    expect(inspector).toContain("target_grid_pct");
     const renderer = read("src/lib/graphRenderer.ts");
     expect(renderer).toContain("adjusted_links");
     expect(renderer).toContain("activeLinks()");

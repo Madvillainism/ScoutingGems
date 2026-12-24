@@ -68,8 +68,9 @@ import ModelLegendTab from "./ModelLegendTab.astro";
   <div id="inspector-maps" class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-3"></div>
 
   <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-800 pt-3 text-[11px] text-slate-400">
-    <span>Eje X: <strong class="text-slate-300">DEF → MED → ATA</strong></span>
-    <span>Eje Y: <strong class="text-slate-300">IZQ · CENT · DER</strong></span>
+    <span>Tercios X: <strong class="text-slate-300">Defensive Third · Middle Third · Final Third</strong></span>
+    <span>Bandas Y: <strong class="text-slate-300">superior · central · inferior</strong></span>
+    <span>Porcentaje exacto de acciones / destino (eventing 2025/26)</span>
   </div>
 
   <div id="inspector-progression" class="hidden mt-6 bg-slate-900/60 rounded-xl border border-slate-800 p-4">
@@ -561,74 +562,96 @@ import ModelLegendTab from "./ModelLegendTab.astro";
     return `rgba(${mix(1)},${mix(2)},${mix(3)},${(a[4] + (b[4] - a[4]) * k).toFixed(2)})`;
   }
 
-  function spatialValues(p: PlayerNode, prefix: "origin_z" | "target_z"): number[] {
-    return Array.from({ length: 12 }, (_, i) => Number(p[`${prefix}${i}`] ?? 0));
+  function spatialValues(p: PlayerNode, prefix: "origin_grid_pct" | "target_grid_pct"): number[] {
+    const raw = (p as unknown as Record<string, unknown>)[prefix];
+    return Array.isArray(raw) && raw.length === 9
+      ? raw.map((v) => Number(v) || 0)
+      : [0, 0, 0, 0, 0, 0, 0, 0, 0];
   }
 
-  /** Campo reglamentario StatsBomb (120×80) con heatmap 4×3 suavizado. */
-  function renderPitch(values: number[], title: string, uid: number, diff = false, badge = ""): string {
+  /**
+   * Mapa 3×3 (tercios Defensive/Middle/Final × 3 bandas verticales) con el
+   * porcentaje exacto de acciones y destino del eventing 2025/26, siguiendo la
+   * división del campo de referencia (campo-futbol-nueva-division.png).
+   */
+  function renderPitch(values: number[], title: string, diff = false, badge = ""): string {
+    const W = 120;
+    const H = 80;
+    const headerH = 9;
+    const colW = W / 3;
+    const rowH = H / 3;
     const max = Math.max(...values.map((v) => Math.abs(v)), 1e-6);
-    const rowHeight = 80 / 3;
-    const rects: string[] = [];
-    const labels: string[] = [];
+    const thirds = ["Defensive Third", "Middle Third", "Final Third"];
+    const light = document.documentElement.dataset.theme === "light";
+    const headerBg = light ? "#e2e8f0" : "#1e293b";
+    const headerText = light ? "#334155" : "#cbd5e1";
+
+    let svg = `<rect x="0" y="0" width="${W}" height="${headerH}" fill="${headerBg}" />`;
+    for (let c = 0; c < 3; c += 1) {
+      svg += `<text x="${(c * colW + colW / 2).toFixed(2)}" y="${(headerH / 2 + 1.3).toFixed(2)}" text-anchor="middle" fill="${headerText}" font-size="3.3" font-weight="600">${thirds[c]}</text>`;
+    }
+
     values.forEach((value, i) => {
-      const row = Math.floor(i / 4);
-      const col = i % 4;
+      const row = Math.floor(i / 3);
+      const col = i % 3;
+      const x = col * colW;
+      const y = headerH + row * rowH;
       const t = Math.abs(value) / max;
       const color = diff
         ? value >= 0
-          ? `rgba(34,211,238,${(0.18 + 0.72 * t).toFixed(2)})`
-          : `rgba(217,70,239,${(0.18 + 0.72 * t).toFixed(2)})`
+          ? `rgba(34,211,238,${(0.12 + 0.62 * t).toFixed(2)})`
+          : `rgba(217,70,239,${(0.12 + 0.62 * t).toFixed(2)})`
         : heatColor(t);
-      rects.push(
-        `<rect x="${col * 30}" y="${(row * rowHeight).toFixed(2)}" width="30" height="${rowHeight.toFixed(2)}" fill="${color}" stroke="rgba(255,255,255,0.10)" stroke-width="0.2" />`,
-      );
-      const label =
-        diff && t >= 0.25
-          ? `${value >= 0 ? "+" : ""}${(value * 100).toFixed(0)}`
-          : !diff && value >= 0.05
-            ? `${(value * 100).toFixed(1)}%`
-            : "";
-      if (label) {
-        labels.push(
-          `<text x="${col * 30 + 15}" y="${(row * rowHeight + rowHeight / 2 + 1).toFixed(2)}" text-anchor="middle" fill="#f8fafc" font-size="2.9" font-weight="600">${label}</text>`,
-        );
-      }
+      svg += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${colW.toFixed(2)}" height="${rowH.toFixed(2)}" fill="${color}" stroke="rgba(255,255,255,0.16)" stroke-width="0.22" />`;
     });
 
     const lines = `
-      <rect x="0.4" y="0.4" width="119.2" height="79.2" />
-      <line x1="60" y1="0.4" x2="60" y2="79.6" />
-      <circle cx="60" cy="40" r="9.15" />
-      <circle cx="60" cy="40" r="0.45" fill="rgba(255,255,255,0.5)" stroke="none" />
-      <rect x="0.4" y="20.16" width="16.1" height="39.68" />
-      <rect x="103.5" y="20.16" width="16.1" height="39.68" />
-      <rect x="0.4" y="30.34" width="5.1" height="19.32" />
-      <rect x="114.5" y="30.34" width="5.1" height="19.32" />
-      <circle cx="11" cy="40" r="0.4" fill="rgba(255,255,255,0.5)" stroke="none" />
-      <circle cx="109" cy="40" r="0.4" fill="rgba(255,255,255,0.5)" stroke="none" />`;
+      <rect x="0.4" y="${(headerH + 0.4).toFixed(2)}" width="119.2" height="79.2" />
+      <line x1="${colW.toFixed(2)}" y1="${headerH}" x2="${colW.toFixed(2)}" y2="${headerH + H}" />
+      <line x1="${(2 * colW).toFixed(2)}" y1="${headerH}" x2="${(2 * colW).toFixed(2)}" y2="${headerH + H}" />
+      <line x1="0.4" y1="${(headerH + rowH).toFixed(2)}" x2="119.6" y2="${(headerH + rowH).toFixed(2)}" />
+      <line x1="0.4" y1="${(headerH + 2 * rowH).toFixed(2)}" x2="119.6" y2="${(headerH + 2 * rowH).toFixed(2)}" />
+      <line x1="60" y1="${(headerH + 0.4).toFixed(2)}" x2="60" y2="${(headerH + H - 0.4).toFixed(2)}" />
+      <circle cx="60" cy="${(headerH + 40).toFixed(2)}" r="9.15" />
+      <circle cx="60" cy="${(headerH + 40).toFixed(2)}" r="0.45" fill="rgba(255,255,255,0.5)" stroke="none" />
+      <rect x="0.4" y="${(headerH + 20.16).toFixed(2)}" width="16.1" height="39.68" />
+      <rect x="103.5" y="${(headerH + 20.16).toFixed(2)}" width="16.1" height="39.68" />
+      <rect x="0.4" y="${(headerH + 30.34).toFixed(2)}" width="5.1" height="19.32" />
+      <rect x="114.5" y="${(headerH + 30.34).toFixed(2)}" width="5.1" height="19.32" />
+      <circle cx="11" cy="${(headerH + 40).toFixed(2)}" r="0.4" fill="rgba(255,255,255,0.5)" stroke="none" />
+      <circle cx="109" cy="${(headerH + 40).toFixed(2)}" r="0.4" fill="rgba(255,255,255,0.5)" stroke="none" />`;
+    svg += `<g stroke="rgba(255,255,255,0.30)" stroke-width="0.32" fill="none">${lines}</g>`;
 
+    values.forEach((value, i) => {
+      const row = Math.floor(i / 3);
+      const col = i % 3;
+      const cx = col * colW + colW / 2;
+      const cy = headerH + row * rowH + rowH / 2 + 1;
+      const label = diff
+        ? `${value >= 0 ? "+" : "−"}${Math.abs(value).toFixed(1)}`
+        : `${value.toFixed(1)}%`;
+      svg += `<text x="${cx.toFixed(2)}" y="${cy.toFixed(2)}" text-anchor="middle" fill="#f8fafc" font-size="3.4" font-weight="700" paint-order="stroke" stroke="rgba(2,6,23,0.55)" stroke-width="0.6">${label}</text>`;
+    });
+
+    const total = diff ? "" : ` · total ${values.reduce((sum, v) => sum + v, 0).toFixed(1)}%`;
     return `
       <div class="bg-slate-900/60 rounded-xl border border-slate-800 p-3">
         <div class="flex items-center justify-between gap-2 text-xs mb-2">
           ${badge}
           <span class="font-semibold text-right">${title}</span>
         </div>
-        <svg viewBox="0 0 120 80" class="w-full h-auto rounded-lg bg-[#0b1120]" role="img" aria-label="${title}">
-          <defs><filter id="heat-blur-${uid}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.85" /></filter></defs>
-          <rect width="120" height="80" fill="#0b1120" />
-          <g filter="url(#heat-blur-${uid})">${rects.join("")}</g>
-          <g>${labels.join("")}</g>
-          <g stroke="rgba(255,255,255,0.30)" stroke-width="0.32" fill="none">${lines}</g>
+        <svg viewBox="0 0 120 89" class="w-full h-auto rounded-lg bg-[#0b1120]" role="img" aria-label="${title}">
+          ${svg}
         </svg>
+        <p class="text-[10px] text-slate-500 mt-1.5">Eventing 2025/26 · % sobre ${diff ? "puntos de diferencia A−B" : "acciones totales"}${total}${diff ? "" : " · pico " + max.toFixed(1) + "%"}</p>
       </div>`;
   }
 
   function renderSpatial(player: PlayerNode, compare?: PlayerNode) {
     updateSpatialTabs(!!compare);
     const baseLayer = spatialLayer === "diff" ? diffBaseLayer : spatialLayer;
-    const prefix = baseLayer === "origin" ? "origin_z" : "target_z";
-    const layerTitle = baseLayer === "origin" ? "Origen de acción" : "Destino / Progresión";
+    const prefix = baseLayer === "origin" ? "origin_grid_pct" : "target_grid_pct";
+    const layerTitle = baseLayer === "origin" ? "Origen de acción (3 tercios × 3 bandas)" : "Destino / Progresión (3 tercios × 3 bandas)";
     const badge = (p: PlayerNode, letter: "A" | "B") =>
       letter === "A"
         ? `<span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-[#F77F00]/20 text-[#F77F00] font-semibold">A · ${p.name}</span>`
@@ -636,10 +659,9 @@ import ModelLegendTab from "./ModelLegendTab.astro";
     const mirrored = player.mirrored
       ? '<div class="md:col-span-2 text-[10px] text-[#F77F00]">Simetría especular aplicada (banda izquierda)</div>'
       : "";
-    const banner = player.spatial_imputed
-      ? `<div class="md:col-span-2 border border-dashed border-[#F77F00]/60 rounded-lg px-3 py-2 text-[11px] text-slate-400 bg-[#F77F00]/5"
-              title="Las métricas /90 son reales de EFL Championship 2015/16; las 24 zonas 4x3 se transfirieron desde los 5 arquetipos de rol más cercanos de la Premier League (sin tracking XY histórico en Tier 2).">
-          ⓘ Mapa de calor estimado por arquetipo de rol (Tier 2 EFL — sin tracking XY histórico)
+    const banner = !spatialValues(player, "origin_grid_pct").some((v) => v > 0)
+      ? `<div class="md:col-span-2 border border-dashed border-[#F77F00]/60 rounded-lg px-3 py-2 text-[11px] text-slate-400 bg-[#F77F00]/5">
+          ⓘ Sin coordenadas 2025/26 disponibles para este jugador: el mapa se muestra a 0%.
         </div>`
       : "";
 
@@ -648,9 +670,9 @@ import ModelLegendTab from "./ModelLegendTab.astro";
       const b = spatialValues(compare, prefix);
       const diff = a.map((v, i) => v - b[i]);
       mapsEl.innerHTML =
-        renderPitch(a, layerTitle, 1, false, badge(player, "A")) +
-        renderPitch(b, layerTitle, 2, false, badge(compare, "B")) +
-        `<div class="md:col-span-2">${renderPitch(diff, `Diferencial 1v1 · A ${player.name} − B ${compare.name}`, 3, true)}</div>` +
+        renderPitch(a, layerTitle, false, badge(player, "A")) +
+        renderPitch(b, layerTitle, false, badge(compare, "B")) +
+        `<div class="md:col-span-2">${renderPitch(diff, `Diferencial 1v1 · A ${player.name} − B ${compare.name}`, true)}</div>` +
         '<div class="md:col-span-2 text-[11px] text-slate-400">cian = A > B · magenta = B > A</div>' +
         mirrored +
         banner;
@@ -659,15 +681,15 @@ import ModelLegendTab from "./ModelLegendTab.astro";
 
     if (compare) {
       mapsEl.innerHTML =
-        renderPitch(spatialValues(player, prefix), layerTitle, 1, false, badge(player, "A")) +
-        renderPitch(spatialValues(compare, prefix), layerTitle, 2, false, badge(compare, "B")) +
+        renderPitch(spatialValues(player, prefix), layerTitle, false, badge(player, "A")) +
+        renderPitch(spatialValues(compare, prefix), layerTitle, false, badge(compare, "B")) +
         mirrored +
         banner;
       return;
     }
 
     mapsEl.innerHTML =
-      `<div class="md:col-span-2">${renderPitch(spatialValues(player, prefix), `${player.name} · ${layerTitle}`, 1)}</div>` +
+      `<div class="md:col-span-2">${renderPitch(spatialValues(player, prefix), `${player.name} · ${layerTitle}`)}</div>` +
       mirrored +
       banner;
   }
